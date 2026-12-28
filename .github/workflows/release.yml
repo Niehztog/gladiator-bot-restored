@@ -94,6 +94,8 @@ jobs:
           # 1999 Linux v0.96 drop shipped it (x86 ELF — runs natively on x86,
           # and under box86 on the ARM targets), with the same manual
           cp tools/vendor/bspc/bspci386 tools/vendor/bspc/bspc.htm gladiator/
+          # the sync to the public repo drops file modes, so put the x bit back
+          chmod +x gladiator/bspci386
           tar -czf "${PKG}.tar.gz" gladiator
 
       - name: Upload artifact
