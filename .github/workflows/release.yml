@@ -400,6 +400,14 @@ jobs:
             64-bit ARM Linux among them, garble the string when the old value is short,
             such as a bot name of up to eight characters. The copy now allows the
             overlap, as in ioquake3. <!-- fix: info-removekey-overlap -->
+          - Every map change left memory behind. The bot library reads a map's list of
+            entities to find the items in it, and never freed that list: a few thousand
+            small blocks each time. It shows only on a server whose bots stay connected
+            from map to map. Together with the next bug, one Rocket Arena 2 server grew
+            by about 31 MB a day. The list is now freed. <!-- fix: levelitem-entities-leak -->
+          - On a map change the bot library freed the old map's navigation data except for
+            its node tree and bounding boxes, about 150 KB on a Rocket Arena 2 map. Those
+            are now freed as well, as in Quake III. <!-- fix: aas-dump-nodes-leak -->
 
           Where Quake III later fixed the same code, the fix is its own correction —
           Mr. Elusive wrote both bot libraries — and where it has no counterpart, the

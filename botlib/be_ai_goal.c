@@ -324,7 +324,13 @@ void BotInitLevelItems()
   // Single shared exit: the function is void, so the !itemconfig, alloc-fail and normal
   // paths all fall into ONE epilogue.  A return value would give each `return` its own.
 done:
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(levelitem-entities-leak) */
+  /* `ent` walked the list, so v4 still heads it; without an itemconfig it was never set. */
+  if ( ic )
+    AAS_FreeBSPEntities(v4);
+#else
   ;
+#endif
 }
 
 // gladiator.dll: 1002F6A0..1002F6DA

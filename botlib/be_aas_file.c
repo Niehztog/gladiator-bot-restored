@@ -152,6 +152,12 @@ void AAS_SwapAASData()
 // gladi386.so:   00016098..00016379
 void *AAS_DumpAASData()
 {
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(aas-dump-nodes-leak) */
+  aasworld.numbboxes = 0;
+  if ( aasworld.bboxes )
+    FreeMemory(aasworld.bboxes);
+  aasworld.bboxes = 0;
+#endif
   aasworld.numvertexes = 0;
   if ( aasworld.vertexes )
     FreeMemory(aasworld.vertexes);
@@ -188,6 +194,12 @@ void *AAS_DumpAASData()
   if ( aasworld.reachability )
     FreeMemory(aasworld.reachability);
   aasworld.reachability = 0;
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(aas-dump-nodes-leak) */
+  aasworld.numnodes = 0;
+  if ( aasworld.nodes )
+    FreeMemory(aasworld.nodes);
+  aasworld.nodes = 0;
+#endif
   if ( aasworld.portals )
     FreeMemory(aasworld.portals);
   aasworld.portals = 0;
