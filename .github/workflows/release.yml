@@ -440,6 +440,9 @@ jobs:
           - In CTF, a player still in the join menu when the map changed left a few bytes of
             memory behind, and so did one who left the server from there or joined with the
             `team` command. They are now freed. <!-- fix: ctf-join-menu-leak -->
+          - In CTF and in team games, a long team message could run over the end of its
+            buffer and crash the server. It is now cut to what fits, and a `%` at the end of
+            a message is no longer lost. <!-- fix: ctf-say-team-overrun -->
 
           Where Quake III later fixed the same code, the fix is its own correction —
           Mr. Elusive wrote both bot libraries — and where it has no counterpart, the

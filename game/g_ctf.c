@@ -2336,7 +2336,11 @@ void CTFSay_Team(edict_t *who, char *msg, char *output)
 {
 //	int i;
 //	edict_t *cl_ent;
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(ctf-say-team-overrun) */
+	char outmsg[2048];		// the usual 1024, and room for the text of one more code
+#else
 	char outmsg[1024];
+#endif
 	char buf[1024];
 	char *p;
 
@@ -2347,8 +2351,15 @@ void CTFSay_Team(edict_t *who, char *msg, char *output)
 		msg++;
 	}
 
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(ctf-say-team-overrun) */
+	// a code adds as much text as buf holds at most, so stop while that still fits
+	for (p = outmsg; *msg && (p - outmsg) < sizeof(outmsg) - sizeof(buf); msg++) {
+		// a % at the end is no code, and msg may not step over the end
+		if (*msg == '%' && msg[1]) {
+#else
 	for (p = outmsg; *msg && (p - outmsg) < sizeof(outmsg) - 1; msg++) {
 		if (*msg == '%') {
+#endif
 			switch (*++msg) {
 				case 'l' :
 				case 'L' :
@@ -2395,6 +2406,10 @@ void CTFSay_Team(edict_t *who, char *msg, char *output)
 			*p++ = *msg;
 	}
 	*p = 0;
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(ctf-say-team-overrun) */
+	// the engine prints up to 1023 characters, and Cmd_Say_f adds a newline
+	outmsg[1022] = 0;
+#endif
 	strcpy(output, outmsg);
 /*
 	for (i = 0; i < maxclients->value; i++) {
