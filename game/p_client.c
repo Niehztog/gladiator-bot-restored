@@ -1854,6 +1854,13 @@ void PutClientInServer (edict_t *ent)
 
 	// clear everything but the persistant data
 	saved = client->pers;
+#ifdef ZOID
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(ctf-join-menu-leak) */
+	// nothing else points to the CTF menu of this client
+	if (client->menu)
+		free (client->menu);
+#endif
+#endif //ZOID
 	memset (client, 0, sizeof(*client));
 	client->pers = saved;
 	if (client->pers.health <= 0)
@@ -2333,6 +2340,14 @@ void ClientDisconnect (edict_t *ent)
 		CTFDeadDropFlag(ent);
 		CTFDeadDropTech(ent);
 	} //end if
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(ctf-join-menu-leak) */
+	// a bot moved to this slot would overwrite the pointer
+	if (ent->client->menu)
+	{
+		free (ent->client->menu);
+		ent->client->menu = NULL;
+	} //end if
+#endif
 #endif //ZOID
 
 	// send effect

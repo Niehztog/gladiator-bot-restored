@@ -540,6 +540,13 @@ void ReadClient (FILE *f, gclient_t *client)
 
 	fread (client, sizeof(*client), 1, f);
 
+#ifdef ZOID
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(ctf-join-menu-leak) */
+	// the CTF menu was allocated by the program that saved the game
+	client->menu = NULL;
+#endif
+#endif //ZOID
+
 	for (field=clientfields ; field->name ; field++)
 	{
 		ReadField (f, field, (byte *)client);

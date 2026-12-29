@@ -243,6 +243,9 @@ void QuakeRemoveMenuItem(menu_t *menu, int id)
 	else mi->menu->lastmenuitem = mi->prev;
 	//
 	mi->menu->nummenuitems--;
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(bot-menu-item-leak) */
+	gi.TagFree(mi);
+#endif
 } //end of the function QuakeRemoveMenuItem
 //========================================================================
 //
@@ -363,6 +366,9 @@ int MenuForward(edict_t *ent)
 	menuitem_t *mi;
 	menustate_t *menustate;
 	menu_t *menu;
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(bot-menu-item-leak) */
+	int type;
+#endif
 
 	menustate = &ent->client->menustate;
 	if (!menustate->showmenu) return false;
@@ -372,9 +378,18 @@ int MenuForward(edict_t *ent)
 	mi = GetMenuItem(menu, menustate->highlighteditem);
 	if (mi)
 	{
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(bot-menu-item-leak) */
+		//the menu procedure frees the item of a bot it adds or removes, and gives the item
+		//of a submenu a new submenu
+		type = mi->type;
+		menustate->menuproc(ent, mi->id);
+		//if the menu items is a submenu
+		if (type == MI_SUBMENU && mi->submenu)
+#else
 		menustate->menuproc(ent, mi->id);
 		//if the menu items is a submenu
 		if (mi->type == MI_SUBMENU && mi->submenu)
+#endif
 		{
 			menustate->menuid = mi->submenu->id;
 			menustate->highlighteditem = 0;
