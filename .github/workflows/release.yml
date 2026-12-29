@@ -421,6 +421,12 @@ jobs:
           - On a map change the bot library freed the old map's navigation data except for
             its node tree and bounding boxes, about 150 KB on a Rocket Arena 2 map. Those
             are now freed as well, as in Quake III. <!-- fix: aas-dump-nodes-leak -->
+          - To read a chat line, the bot library swaps some words for others: a red bot turns
+            `enemy flag` into `Blue Flag`, and a reply turns `you` into `me`. After a shorter
+            word it left the end of the old text behind, and after a longer one it lost the
+            end of the text. So bots did not understand `get the enemy flag`, could say
+            `kill meu`, and ended some replies in garbage characters. The end of the text now
+            moves along, as in Quake III. <!-- fix: chat-synonym-terminator -->
 
           Where Quake III later fixed the same code, the fix is its own correction —
           Mr. Elusive wrote both bot libraries — and where it has no counterpart, the

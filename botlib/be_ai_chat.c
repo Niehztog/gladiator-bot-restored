@@ -297,7 +297,13 @@ while ( str2 )
 }
 if ( !str2 )
 {
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(chat-synonym-terminator) */
+  /* Q3's length: the terminator moves along with the rest of the text.  Left where it was,
+   * it keeps the old ending after a shorter replacement, and a longer one overwrites it. */
+  memmove(str + strlen(replacement), str + strlen(synonym), strlen(str + strlen(synonym)) + 1);
+#else
   memmove(str + strlen(replacement), str + strlen(synonym), strlen(str + strlen(synonym)));
+#endif /* GLAD_SERVERFIX */
   memcpy(str, replacement, strlen(replacement));
 }
 str = (char *)StringContainsWord(str + strlen(replacement), synonym, 0);
