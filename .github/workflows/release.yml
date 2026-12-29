@@ -431,6 +431,10 @@ jobs:
             for the chat line. The text could run over the links of the bot's message list,
             so one long chat line from any player could crash a server with bots. A word
             whose replacement does not fit is now left as it is. <!-- fix: chat-synonym-overflow -->
+          - On Windows the game also loads bots from the `.cfg` files in the `bots` folder,
+            but it lost track of its own search after the first one. The 32-bit version read
+            two files at most and left the folder open, and the 64-bit version crashed the
+            server. All of the files are now read. <!-- fix: bot-file-search -->
 
           Where Quake III later fixed the same code, the fix is its own correction —
           Mr. Elusive wrote both bot libraries — and where it has no counterpart, the

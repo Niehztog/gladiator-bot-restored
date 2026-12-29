@@ -259,7 +259,11 @@ void LoadBots(void)
 	cvar_t *gamedir;
 #if defined(WIN32)|defined(_WIN32)
 	struct _finddata_t fileinfo;
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(bot-file-search) */
+	intptr_t search;
+#else
 	int done;
+#endif
 #else
 	glob_t globbuf;
 	int i;
@@ -295,6 +299,21 @@ void LoadBots(void)
 	strcpy(filespec, path);
 	strcat(filespec, "*.cfg");
 #if defined(WIN32)|defined(_WIN32)
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(bot-file-search) */
+	//_findnext returns 0 for every file it finds, so keep its result apart from the search
+	//handle, which is a pointer and does not fit an int on 64-bit Windows
+	search = _findfirst(filespec, &fileinfo);
+	if (search != -1)
+	{
+		do
+		{
+			strcpy(botfile, path);
+			strcat(botfile, fileinfo.name);
+			LoadBotsFromFile(botfile);
+		} while(_findnext(search, &fileinfo) == 0);
+		_findclose(search);
+	} //end if
+#else
 	done = _findfirst(filespec, &fileinfo);
 	while(done != -1)
 	{
@@ -303,6 +322,7 @@ void LoadBots(void)
 		LoadBotsFromFile(botfile);
 		done = _findnext(done, &fileinfo);
 	} //end while
+#endif
 #else
 	glob(filespec, 0, NULL, &globbuf);
 	for (i = 0; i < globbuf.gl_pathc; i++)
