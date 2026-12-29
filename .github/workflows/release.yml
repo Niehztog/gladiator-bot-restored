@@ -84,6 +84,14 @@ jobs:
           # kept as a subfolder; assets/maps/ and the .map linker files are omitted.
           rm -rf gladiator
           mkdir -p gladiator
+          # Ship the bot library as gladi386.so: the name of the 1999 Linux file, and the
+          # one the game asks for by default.  Never change that default to fit the
+          # package instead: game/bl_spawn.c has it from the original.  The copy under
+          # our old name, gladiator.so, is for setups with `set botlib gladiator.so`,
+          # which would otherwise go on loading the old library after an update.  (A
+          # copy, not a link: a user's own gladi386.so -> gladiator.so link could turn
+          # the pair into a loop.)
+          cp release/gladiator.so gladiator/gladi386.so 2>/dev/null || true
           cp release/gladiator.so gladiator/       2>/dev/null || true
           cp release/game/game.so gladiator/       2>/dev/null || true
           for f in assets/*; do
@@ -214,6 +222,9 @@ jobs:
           # kept as a subfolder; assets/maps/ and the .map linker files are omitted.
           rm -rf gladiator
           mkdir -p gladiator
+          # gladi386.so here too: every non-Windows build of the game asks for that name.
+          # gladiator.dylib is the old name; see the Linux job for why it stays.
+          cp release/gladiator.dylib gladiator/gladi386.so 2>/dev/null || true
           cp release/gladiator.dylib gladiator/    2>/dev/null || true
           cp release/game/game.dylib gladiator/    2>/dev/null || true
           for f in assets/*; do
