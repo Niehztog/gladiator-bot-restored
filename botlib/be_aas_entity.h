@@ -18,13 +18,13 @@ void __cdecl AAS_EntityOrigin(int entnum, vec3_t origin);
 int __cdecl AAS_EntityRenderFX(int entnum);
 void __cdecl AAS_EntitySize(int entnum, vec3_t mins, vec3_t maxs);
 void AAS_InvalidateEntities();
-int __cdecl AAS_NextBSPEntity(int ent);
-int __cdecl AAS_OriginOfMoverWithModelNum(int modelnum, vec3_t origin);
+int __cdecl AAS_NextEntity(int entnum);
+int __cdecl AAS_OriginOfEntityWithModelNum(int modelnum, vec3_t origin);
 void AAS_ResetEntityLinks();
 int __cdecl AAS_UpdateEntity(int entnum, bot_updateentity_t *state);
-int __cdecl BotEntityVisible(int, float *, float *, float, int);
-int InFieldOfVision(float *, float, float *);
-int __cdecl AAS_NearestEntity(float *ref, int target);
+int __cdecl AAS_EntityVisible(int, float *, float *, float, int);
+int AAS_InFieldOfVision(float *, float, float *);
+int __cdecl AAS_NearestEntity(vec3_t origin, int modelindex);
 int __cdecl sub_1000BAA0(int, float *, float *, float, int, int *);
 
 #endif /* BOTLIB_BE_AAS_ENTITY_H */

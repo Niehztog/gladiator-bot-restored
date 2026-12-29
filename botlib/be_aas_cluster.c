@@ -1,11 +1,10 @@
 /*
  * be_aas_cluster.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10008620..0x100096E0.
+ * from the Windows gladiator.dll.  DLL extent 0x10008620..0x10009804.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -24,6 +23,8 @@
 #include "l_libvar.h"
 #include "l_log.h"
 #include "l_memory.h"
+
+#define MAX_PORTALAREAS 128 /* Q3: 1024 */
 
 // gladiator.dll: 10008620..10008650
 // gladi386.so:   000111F4..0001123E
@@ -155,7 +156,7 @@ int __cdecl AAS_FloodClusterAreas_r(int areanum, int clusternum)
 
 // gladiator.dll: 100089E0..10008A8A
 // gladi386.so:   000115F4..000116F2
-int __cdecl AAS_FloodClusterReachabilities(int clusternum)
+int __cdecl AAS_FloodClusterAreasUsingReachabilities(int clusternum)
 {
   int i;
   int j;
@@ -228,7 +229,7 @@ int AAS_FindClusters()
       cluster->numreachabilityareas = 0;
       if ( !AAS_FloodClusterAreas_r(i, aasworld.numclusters) )
         return 0;
-      if ( !AAS_FloodClusterReachabilities(aasworld.numclusters) )
+      if ( !AAS_FloodClusterAreasUsingReachabilities(aasworld.numclusters) )
         return 0;
       AAS_NumberClusterPortals(aasworld.numclusters);
       Log_Write("cluster %d has %d areas", aasworld.numclusters, cluster->numareas);
@@ -301,7 +302,7 @@ void __cdecl AAS_ConnectedAreas_r(int *areanums, int numareas, int *connectedare
 // gladi386.so:   00011AD8..00011C1C
 qboolean __cdecl AAS_ConnectedAreas(_DWORD *areanums, int numareas)
 {
-  int connectedareas[128]; // [esp+8h] [ebp-200h] BYREF
+  int connectedareas[MAX_PORTALAREAS]; // [esp+8h] [ebp-200h] BYREF
   int i;
 
   memset(connectedareas, 0, sizeof(connectedareas));
@@ -320,46 +321,46 @@ qboolean __cdecl AAS_ConnectedAreas(_DWORD *areanums, int numareas)
 
 // gladiator.dll: 10008EB0..10008FAF
 // gladi386.so:   00011C1C..00011D7C
-int __cdecl AAS_FloodAreas_r(int *areanum, int cluster, int done)
+int __cdecl AAS_GetAdjacentAreasWithLessPresenceTypes_r(int *areanums, int numareas, int curareanum)
 {
   aas_area_t *area;
   aas_face_t *face;
   int presencetype, otherpresencetype;
-  int i, j, nextareanum, facenum;
+  int i, j, otherareanum, facenum;
 
-  areanum[cluster++] = done;
-  area = &aasworld.areas[done];
-  presencetype = aasworld.areasettings[done].presencetype;
+  areanums[numareas++] = curareanum;
+  area = &aasworld.areas[curareanum];
+  presencetype = aasworld.areasettings[curareanum].presencetype;
   for ( i = 0; i < area->numfaces; i++ )
   {
     facenum = abs(aasworld.faceindex[area->firstface + i]);
     face = &aasworld.faces[facenum];
     if ( face->faceflags & FACE_SOLID )
       continue;
-    if ( face->frontarea != done )
-      nextareanum = face->frontarea;
+    if ( face->frontarea != curareanum )
+      otherareanum = face->frontarea;
     else
-      nextareanum = face->backarea;
-    otherpresencetype = aasworld.areasettings[nextareanum].presencetype;
+      otherareanum = face->backarea;
+    otherpresencetype = aasworld.areasettings[otherareanum].presencetype;
     if ( (presencetype & ~otherpresencetype) && !(otherpresencetype & ~presencetype) )
     {
-      for ( j = 0; j < cluster; j++ )
+      for ( j = 0; j < numareas; j++ )
       {
-        if ( nextareanum == areanum[j] )
+        if ( otherareanum == areanums[j] )
           break;
       }
-      if ( j == cluster )
+      if ( j == numareas )
       {
-        if ( cluster >= 128 )
+        if ( numareas >= MAX_PORTALAREAS )
         {
           AAS_Error("MAX_PORTALAREAS");
-          return cluster;
+          return numareas;
         }
-        cluster = AAS_FloodAreas_r(areanum, cluster, nextareanum);
+        numareas = AAS_GetAdjacentAreasWithLessPresenceTypes_r(areanums, numareas, otherareanum);
       }
     }
   }
-  return cluster;
+  return numareas;
 }
 
 // gladiator.dll: 10008FF0..1000944F
@@ -374,17 +375,17 @@ int __cdecl AAS_CheckAreaForPossiblePortals(int areanum)
   int frontedgenum;
   int backedgenum;
   int facenum;
-  int areanums[128];
+  int areanums[MAX_PORTALAREAS];
   int numareas;
   int otherareanum;
-  int numareafrontfaces[128];
-  int numareabackfaces[128];
-  int frontfacenums[128];
-  int backfacenums[128];
+  int numareafrontfaces[MAX_PORTALAREAS];
+  int numareabackfaces[MAX_PORTALAREAS];
+  int frontfacenums[MAX_PORTALAREAS];
+  int backfacenums[MAX_PORTALAREAS];
   int numfrontfaces;
   int numbackfaces;
-  int frontareanums[128];
-  int backareanums[128];
+  int frontareanums[MAX_PORTALAREAS];
+  int backareanums[MAX_PORTALAREAS];
   int numfrontareas;
   int numbackareas;
   int frontplanenum;
@@ -404,7 +405,7 @@ int __cdecl AAS_CheckAreaForPossiblePortals(int areanum)
   numareas = numfrontfaces = numbackfaces = 0;
   numfrontareas = numbackareas = 0;
   frontplanenum = backplanenum = -1;
-  numareas = AAS_FloodAreas_r(areanums, 0, areanum);
+  numareas = AAS_GetAdjacentAreasWithLessPresenceTypes_r(areanums, 0, areanum);
   for ( i = 0; i < numareas; i++ )
   {
     area = &aasworld.areas[areanums[i]];

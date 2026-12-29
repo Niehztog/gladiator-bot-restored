@@ -54,7 +54,7 @@
 #endif
 #endif
 
-/* LEGACY_STATIC -- `static` under the 1999 compiler, nothing under a modern one.
+/* LEGACY_STATIC -- `static` under the two 1999 compilers, nothing under a modern one.
  *
  * The shipped source declares `jacket_armor_index`, `combat_armor_index`,
  * `body_armor_index` (g_items.c) and `is_quad` (p_weapon.c) `extern` in THIS
@@ -75,8 +75,12 @@
  * SetItemNames and every weapon-fire function that reads `is_quad`).  Measured
  * both ways: plain `static` costs game MATCH 1954 -> 1933.  So keep the
  * `extern`s below and spell the definitions LEGACY_STATIC, which reproduces
- * the original exactly under the oracle and still compiles everywhere else. */
-#if defined(__GNUC__) && __GNUC__ < 3
+ * the original exactly under the oracle and still compiles everywhere else.
+ *
+ * gamex86.dll agrees: the three *_armor_index variables stand in front of
+ * g_items.obj's other statics there, where a global would be a COMMON symbol at
+ * the end of .data.  cl.exe 12 takes `extern` + `static` without a word. */
+#if (defined(__GNUC__) && __GNUC__ < 3) || (defined(_MSC_VER) && _MSC_VER <= 1200)
 #define LEGACY_STATIC	static
 #else
 #define LEGACY_STATIC

@@ -1,11 +1,10 @@
 /*
  * l_script.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1003E120..0x10040470.
+ * from the Windows gladiator.dll.  DLL extent 0x1003E120..0x10040493.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -1180,7 +1179,7 @@ script_t *__cdecl LoadScriptFile(char *FileName, int Offset, size_t length)
      * only knew the plain-array and char-brace-list forms. */
     char buf[1][144] = {"\0\0\0You are not allowed to\nmodify the bot characters in\nin this version."};
 
-    if ( !sub_10037850(FileName, script->buffer, script->length) )
+    if ( !CheckFileCRC(FileName, script->buffer, script->length) )
     {
       LibVar("__squatt", "1");
       botimport.Print(PRT_EXIT, &buf[0][3]);

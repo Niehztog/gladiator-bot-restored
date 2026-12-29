@@ -1,11 +1,10 @@
 /*
  * be_ea.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10037090..0x10037690.
+ * from the Windows gladiator.dll.  DLL extent 0x10037090..0x1003769D.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -53,7 +52,7 @@ void __cdecl EA_DropItem(int client, char *it)
 
 // gladiator.dll: 10037150..1003716B
 // gladi386.so:   000484CC..000484FC
-// Pushes 0, item, "invuse", client then tail-calls bi_BotClientCommand.  Matches the
+// Pushes 0, item, "invuse", client then tail-calls botimport.BotClientCommand.  Matches the
 // sibling family EA_Say/EA_SayTeam/EA_UseItem/EA_DropItem exactly.
 void __cdecl EA_UseInv(int client, char *inv)
 {
@@ -71,7 +70,7 @@ void __cdecl EA_DropInv(int client, char *inv)
 
 // gladiator.dll: 100371B0..100371EB
 // gladi386.so:   0004852C..00048584
-void __cdecl sub_100371B0(int client, int sequence)
+void __cdecl EA_Wave(int client, int sequence)
 {
   char Buffer[128]; // [esp+0h] [ebp-80h] BYREF
 
@@ -117,7 +116,7 @@ void __cdecl EA_Attack(int client)
 // gladiator.dll: 100372F0..10037305
 // gladi386.so:   0004864C..0004866F
 /* EA_Use — set ACTION_USE.  DEAD in Gladiator: the mod issues USE through
- * bi_BotClientCommand instead of the EA layer. */
+ * botimport.BotClientCommand instead of the EA layer. */
 void __cdecl EA_Use(int client)
 {
   ea_state_t *ea = &botinputs[client];

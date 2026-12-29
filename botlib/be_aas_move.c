@@ -1,11 +1,10 @@
 /*
  * be_aas_move.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1000EEB0..0x10010780.
+ * from the Windows gladiator.dll.  DLL extent 0x1000EEB0..0x1001082B.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -50,7 +49,7 @@ BOOL __cdecl AAS_OnGround(vec3_t origin, int presencetype, int passent)
 // gladi386.so:   0001B7F8..0001B852
 /* Tests whether a point 2 units below `origin` is in liquid (LAVA|SLIME|WATER =
  * 0x38).  BotMoveInDirection uses it to pick a swim/jump movement style.  The
- * bi_PointContents call is required — without it the result is uninitialised. */
+ * AAS_PointContents call is required — without it the result is uninitialised. */
 BOOL __cdecl AAS_Swimming(vec3_t origin)
 {
   /* A real vec3_t written with VectorCopy, then bumped down by 2 — NOT an int[3] with
@@ -79,7 +78,7 @@ void __cdecl AAS_JumpReachRunStart(aas_reachability_t* reach, intptr_t runstart)
 {
   float *runstart_vec; // edi
   char stopevent; // cl
-  /* One vec3_t: the original passes its address to AAS_ClientMovementPrediction,
+  /* One vec3_t: the original passes its address to AAS_PredictClientMovement,
    * and three separate float locals are not guaranteed to be adjacent. */
   vec3_t hordir; // [esp+14h] [ebp-68h] BYREF
   vec3_t start_pos; // [esp+8h] [ebp-74h] BYREF (was v11/v12/v13)
@@ -94,7 +93,7 @@ void __cdecl AAS_JumpReachRunStart(aas_reachability_t* reach, intptr_t runstart)
   start_pos[2] += 1.0f;
   runstart_vec = (float *)runstart;
   VectorScale((float *)hordir, 400.0f, (float *)cmdmove);
-  move = AAS_ClientMovementPrediction(-1, start_pos, PRESENCE_NORMAL, 1, vec3_origin, cmdmove, 1, 2, 0.1f,
+  move = AAS_PredictClientMovement(-1, start_pos, PRESENCE_NORMAL, 1, vec3_origin, cmdmove, 1, 2, 0.1f,
                                    SE_ENTERWATER|SE_ENTERSLIME|SE_ENTERLAVA|SE_HITGROUNDDAMAGE|SE_GAP, 0);
   VectorCopy(move.endpos, runstart_vec);
   stopevent = move.stopevent;
@@ -300,7 +299,7 @@ void __cdecl AAS_ApplyFriction(vec3_t vel, float friction, float stopspeed, floa
  * Q3's text and declarations otherwise, with the result built in a local `move` returned
  * by value; every exit's shared tail is gcc's cross-jump, not a goto.
  */
-aas_clientmove_t __cdecl AAS_ClientMovementPrediction(int entnum, vec3_t origin,
+aas_clientmove_t __cdecl AAS_PredictClientMovement(int entnum, vec3_t origin,
         int presencetype, int onground, vec3_t velocity, vec3_t cmdmove,
         int cmdframes, int maxframes, float frametime, int stopevent, int visualize)
 {
@@ -630,7 +629,7 @@ aas_clientmove_t __cdecl AAS_ClientMovementPrediction(int entnum, vec3_t origin,
 // gladi386.so:   0001D124..0001D222
 /* Movement-prediction debug helper: flatten the direction's Z unless swimming,
  * normalize it, scale to 400 u/s, force a +Z=224 jump impulse, clear the debug lines,
- * then run one AAS_ClientMovementPrediction of 13 frames at 0.1 s (presence=NORMAL,
+ * then run one AAS_PredictClientMovement of 13 frames at 0.1 s (presence=NORMAL,
  * onground, stopevent, visualize) and print "leave ground" if the result flags set
  * bit 0x02.
  *
@@ -651,7 +650,7 @@ void AAS_TestMovementPrediction(int entnum, vec3_t origin, vec3_t dir)
   cmd_move[2] = 224.0f;
 
   AAS_ClearShownDebugLines();
-  result = AAS_ClientMovementPrediction(entnum, origin, PRESENCE_NORMAL, 1,
+  result = AAS_PredictClientMovement(entnum, origin, PRESENCE_NORMAL, 1,
                                velocity, cmd_move, 13, 13,
                                0.1f, SE_HITGROUND, 1);
 

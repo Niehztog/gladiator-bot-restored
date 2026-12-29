@@ -1,11 +1,10 @@
 /*
  * be_aas_sound.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1001C6F0..0x1001D290.
+ * from the Windows gladiator.dll.  DLL extent 0x1001C6F0..0x1001D291.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -47,7 +46,7 @@ structdef_t soundinfo_struct = { 176, soundinfo_fields };
 /* Dumps every loaded soundinfo_t to the bot debug log via the generic WriteStructure
  * pretty-printer and the soundinfo structdef at .data 0x1005C138.  Companion to Q3's
  * AAS_DumpAreas / AAS_DumpReachabilities.  DEAD in Gladiator. */
-void __cdecl sub_1001C6F0(void)
+void __cdecl AAS_DumpSoundConfig(void)
 {
   int   i;
   FILE *fp;
@@ -63,7 +62,7 @@ void __cdecl sub_1001C6F0(void)
 
 // gladiator.dll: 1001C760..1001CA00
 // gladi386.so:   0002AACC..0002AD6F
-int sub_1001C760(char *Source)
+int AAS_LoadSoundConfig(char *Source)
 {
   int v2; // ebx
   source_t *v5;
@@ -98,7 +97,7 @@ int sub_1001C760(char *Source)
     return 0;
   }
   aasworld.numsoundinfo = 0;
-  while ( PC_ReadTokenHandle(v5, ArgList) )
+  while ( PC_ReadToken(v5, ArgList) )
   {
     if ( !strcmp(ArgList, "soundinfo") )
     {
@@ -135,7 +134,7 @@ int sub_1001C760(char *Source)
 // gladi386.so:   0002AD70..0002B041
 /* Initialise the aas-sound node free pool: clamp the cvar, allocate max_aas_sounds
  * nodes and thread them into a doubly-linked free list with the pool base as head. */
-void sub_1001CAB0()
+void AAS_InitSoundHeap()
 {
   int i;
   int v1;
@@ -166,7 +165,7 @@ void sub_1001CAB0()
 // gladiator.dll: 1001CBE0..1001CBFE
 // gladi386.so:   0002B044..0002B077
 /* Pop next free aas_soundpool_t off the free-list. */
-aas_soundpool_t *sub_1001CBE0()
+aas_soundpool_t *AAS_AllocSound()
 {
   aas_soundpool_t *result = aasworld.d_100669C8;
   if ( result )
@@ -181,7 +180,7 @@ aas_soundpool_t *sub_1001CBE0()
 // gladiator.dll: 1001CC10..1001CC37
 // gladi386.so:   0002B078..0002B0BA
 /* Push an aas_soundpool_t back onto the free-list. */
-void sub_1001CC10(aas_soundpool_t *a1)
+void AAS_FreeSound(aas_soundpool_t *a1)
 {
   if ( aasworld.d_100669C8 )
     aasworld.d_100669C8->prev = a1;
@@ -199,9 +198,9 @@ void sub_1001CC10(aas_soundpool_t *a1)
  * lays it out as the fall-through of the compare with the `i = v1; v1 =
  * v1->prev` step behind it, reloads a1->endtime every pass and never rotates
  * the loop -- none of which any break-out spelling produces (five measured,
- * all identical).  cl.exe emits the same code either way.  sub_1001CD10 is
+ * all identical).  cl.exe emits the same code either way.  AAS_AddSoundToDelayedList is
  * the same function over the start-time list. */
-void sub_1001CC50(aas_soundpool_t *a1)
+void AAS_AddSoundToList(aas_soundpool_t *a1)
 {
   aas_soundpool_t *v1;
   aas_soundpool_t *i;
@@ -230,7 +229,7 @@ void sub_1001CC50(aas_soundpool_t *a1)
 // gladiator.dll: 1001CCC0..1001CCF3
 // gladi386.so:   0002B134..0002B185
 /* Unlink from the d_100669CC/D0 sorted list. */
-void sub_1001CCC0(aas_soundpool_t *a1)
+void AAS_RemoveSoundFromList(aas_soundpool_t *a1)
 {
   aas_soundpool_t *v2;
   aas_soundpool_t *v3;
@@ -251,7 +250,7 @@ void sub_1001CCC0(aas_soundpool_t *a1)
 // gladi386.so:   0002B188..0002B1FC
 /* Insert into the d_100669D4/D8 sorted active list (descending by float at
  * payload offset +0).  Original gladiator at 0x1001CD10. */
-void sub_1001CD10(aas_soundpool_t *a1)
+void AAS_AddSoundToDelayedList(aas_soundpool_t *a1)
 {
   aas_soundpool_t *v1;
   aas_soundpool_t *i;
@@ -280,7 +279,7 @@ void sub_1001CD10(aas_soundpool_t *a1)
 // gladiator.dll: 1001CD80..1001CDB3
 // gladi386.so:   0002B1FC..0002B24D
 /* Unlink from the d_100669D4/D8 sorted list. */
-void sub_1001CD80(aas_soundpool_t *a1)
+void AAS_RemoveSoundFromDelayedList(aas_soundpool_t *a1)
 {
   aas_soundpool_t *v2;
   aas_soundpool_t *v3;
@@ -313,8 +312,8 @@ void __cdecl sub_1001CDD0(int a1, int a2)
     {
       if ( v2->entnum == a1 && v2->soundindex == a2 )
       {
-        sub_1001CCC0(v2);
-        sub_1001CC10(v2);
+        AAS_RemoveSoundFromList(v2);
+        AAS_FreeSound(v2);
         return;
       }
     }
@@ -323,7 +322,7 @@ void __cdecl sub_1001CDD0(int a1, int a2)
 
 // gladiator.dll: 1001CE20..1001CF47
 // gladi386.so:   0002B30C..0002B593
-int __cdecl sub_1001CE20(float *a1, int a2, int a3, int a4, float a5, float a6, float a7)
+int __cdecl AAS_AddSound(float *a1, int a2, int a3, int a4, float a5, float a6, float a7)
 {
   soundinfo_t *v8; // ebx
   aas_soundpool_t *i;
@@ -336,30 +335,30 @@ int __cdecl sub_1001CE20(float *a1, int a2, int a3, int a4, float a5, float a6, 
   if ( !aasworld.d_100669C0 )
   {
     botimport.Print(PRT_MESSAGE, "no soundindex to soundinfo table\n");
-    return 0;
+    return BLERR_NOERROR;
   }
   /* Flat negative guards, no `else` around the rest: gcc makes each THEN
-   * the fall-through, so gladi386.so's inline `return 0` (with the `!v8`
+   * the fall-through, so gladi386.so's inline return (with the `!v8`
    * one cross-jumped onto it) proves this guard is an early return.  IDA's
    * `else { ... }` wrapper was what made cl.exe cross-jump that return
    * backward onto the no-soundindex tail; flat, it joins the final
-   * `return 0` as the DLL does. */
+   * return as the DLL does. */
   if ( a4 < 0 || a4 >= aasworld.d_100669BC )
-    return 0;
+    return BLERR_NOERROR;
   v8 = (soundinfo_t *)aasworld.d_100669C0[a4];
   if ( !v8 )
-    return 0;
+    return BLERR_NOERROR;
   /* a dead walk to the list end, and then the SAME `i` for the new node:
    * gladi386.so keeps both in esi */
   for ( i = aasworld.d_100669CC; i; i = i->next )
     ;
   if ( a7 == 0.0f )
     sub_1001CDD0(a2, a4);
-  i = sub_1001CBE0();
+  i = AAS_AllocSound();
   if ( !i )
   {
     botimport.Print(PRT_ERROR, "empty sound heap\n");
-    return 0;
+    return BLERR_NOERROR;
   }
   i->starttime = AAS_Time() + a7;
   /* start + duration, in the .so's evaluation order; cl.exe reassociates
@@ -372,8 +371,8 @@ int __cdecl sub_1001CE20(float *a1, int a2, int a3, int a4, float a5, float a6, 
   i->soundindex = a4;
   i->volume = a5;
   i->attenuation = a6;
-  sub_1001CD10(i);
-  return 0;
+  AAS_AddSoundToDelayedList(i);
+  return BLERR_NOERROR;
 }
 
 // gladiator.dll: 1001CFA0..1001D011
@@ -381,7 +380,7 @@ int __cdecl sub_1001CE20(float *a1, int a2, int a3, int a4, float a5, float a6, 
 /* Time-tick: expire nodes whose +4 float (end-time) is past, and promote nodes from the
  * d_100669D4/D8 list to the d_100669CC/D0 list when their +0 float (start-time) has
  * elapsed. */
-void __cdecl sub_1001CFA0(float a1)
+void __cdecl AAS_UpdateSounds(float a1)
 {
   /* ONE cursor/next pair for both walks (IDA had four names): gladi386.so
    * keeps them in esi/ebp through both loops. */
@@ -391,17 +390,17 @@ void __cdecl sub_1001CFA0(float a1)
   for ( v1 = aasworld.d_100669CC; v1 && v1->endtime <= a1; v1 = v2 )
   {
     v2 = v1->next;
-    sub_1001CCC0(v1);
-    sub_1001CC10(v1);
+    AAS_RemoveSoundFromList(v1);
+    AAS_FreeSound(v1);
   }
   for ( v1 = aasworld.d_100669D4; v1; v1 = v2 )
   {
     v2 = v1->next;
     if ( v1->starttime < a1 )
     {
-      sub_1001CD80(v1);
+      AAS_RemoveSoundFromDelayedList(v1);
       sub_1001CDD0(v1->entnum, v1->soundindex);
-      sub_1001CC50(v1);
+      AAS_AddSoundToList(v1);
     }
   }
 }
@@ -409,8 +408,8 @@ void __cdecl sub_1001CFA0(float a1)
 // gladiator.dll: 1001D040..1001D052
 // gladi386.so:   0002B7BC..0002B7E6
 /* Sound-pool list cursor: the active list head for a NULL argument, else the
- * node's next link.  DEAD in Gladiator — sub_1001CFA0 walks the list inline. */
-int __cdecl sub_1001D040(aas_soundpool_t *p)
+ * node's next link.  DEAD in Gladiator — AAS_UpdateSounds walks the list inline. */
+int __cdecl AAS_NextSound(aas_soundpool_t *p)
 {
   if ( !p )
     return (int)(intptr_t)aasworld.d_100669CC;
@@ -421,7 +420,7 @@ int __cdecl sub_1001D040(aas_soundpool_t *p)
 // gladi386.so:   0002B7E8..0002B80D
 /* Returns aasworld.d_100669C0[node->soundindex] — the sound's payload
  * pointer.  DEAD in Gladiator. */
-int __cdecl sub_1001D070(aas_soundpool_t *p)
+int __cdecl AAS_SoundInfo(aas_soundpool_t *p)
 {
   return (int)(intptr_t)aasworld.d_100669C0[p->soundindex];
 }
@@ -433,19 +432,19 @@ int __cdecl sub_1001D070(aas_soundpool_t *p)
 //   arg2 (esi) — sound emitter: an aas_soundpool_t node
 // Walks aasworld.d_100669C0[emitter->soundindex] to obtain the per-sound soundinfo_t
 // whose ->volume holds the sound's range/strength constant.  First gates on
-// AAS_InPVS(listener, &emitter->origin, default-flags): returns 0.0f when the emitter
+// AAS_inPVSorPHS(listener, &emitter->origin, default-flags): returns 0.0f when the emitter
 // is not in PVS or the soundindex maps to a NULL soundinfo.  Otherwise returns
 //   (soundinfo->volume * emitter->volume) / dot(delta, delta)
 // where delta = emitter->origin - listener.
 // DEAD in Gladiator — /INCREMENTAL; the live sound code uses a per-cluster path.
 
-float __cdecl sub_1001D0A0(float *listener, aas_soundpool_t *emitter)
+float __cdecl AAS_SoundVolume(float *listener, aas_soundpool_t *emitter)
 {
   soundinfo_t *info;
   vec3_t dir;
   float dist;
 
-  if ( !sub_10005C90(listener, emitter->origin) )
+  if ( !AAS_inPHS(listener, emitter->origin) )
     return 0.0f;
   info = (soundinfo_t *)aasworld.d_100669C0[emitter->soundindex];
   if ( !info )
@@ -485,17 +484,17 @@ void sub_1001D140()
 
 // gladiator.dll: 1001D260..1001D27E
 // gladi386.so:   0002B9D4..0002BA04
-int sub_1001D260()
+int AAS_SetupSound()
 {
   char *v1; // eax
 
-  sub_1001CAB0();
+  AAS_InitSoundHeap();
   v1 = LibVarString("soundconfig", (char *)"sounds.c");
-  return sub_1001C760(v1);
+  return AAS_LoadSoundConfig(v1);
 }
 
 // gladiator.dll: 1001D290..1001D291
 // gladi386.so:   0002BA04..0002BA05
 /* Empty in the original — an AAS_Shutdown post-cleanup step, called after
  * AAS_FreeRoutingCaches. */
-void sub_1001D290(void) { /* empty body */ }
+void AAS_ShutdownSound(void) { /* empty body */ }

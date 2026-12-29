@@ -84,7 +84,7 @@ int __cdecl PC_ReadLine(source_t *source, token_t *token);                      
 int __cdecl PC_ReadSourceToken(source_t *source, token_t *token); /* l_precomp.c: reads one token from source, handling pushed-back tokens */
 int __cdecl PC_Directive_line(source_t * source); /* #line handler */
 /* `crctable` and the five CRC_* functions live in their own TU: botlib/l_crc.c
- * (l_crc.obj, DLL 0x100385B0..0x1003874F -- see .claude/memory/tu_partition.md). */
+ * (see .claude/memory/tu_partition.md). */
 extern define_t *globaldefines;
 
 void      __cdecl FreeSource(source_t *source);
@@ -145,9 +145,9 @@ int __cdecl PC_Directive_if(source_t *source);
 #define INDENT_IFDEF    0x0008
 #define INDENT_IFNDEF   0x0010
 
-int __cdecl PC_Directive_if_def(source_t *src, int type);
-int __cdecl PC_Directive_ifdef(source_t *src);
-int __cdecl PC_Directive_ifndef(source_t *src);
+int __cdecl PC_Directive_if_def(source_t *source, int type);
+int __cdecl PC_Directive_ifdef(source_t *source);
+int __cdecl PC_Directive_ifndef(source_t *source);
 int __cdecl PC_Directive_include(source_t *source);
 int __cdecl PC_Directive_line(source_t *source);
 int __cdecl PC_Directive_pragma(source_t *source);
@@ -179,7 +179,7 @@ int __cdecl PC_ReadDirective(source_t *source);
 int __cdecl PC_ReadDollarDirective(source_t *source);
 int __cdecl PC_ReadLine(source_t *source, token_t *token);
 int __cdecl PC_ReadSourceToken(source_t *source, token_t *token);
-int __cdecl PC_ReadTokenHandle(source_t *source, _DWORD *pc_token);
+int __cdecl PC_ReadToken(source_t *source, _DWORD *token);
 void __cdecl PC_RemoveAllGlobalDefines(void);
 int __cdecl PC_RemoveGlobalDefine(const char *name);
 void __cdecl PC_SetIncludePath(source_t *source, char *path);

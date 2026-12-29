@@ -1,11 +1,10 @@
 /*
  * l_crc.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x100385B0..0x1003874F.
+ * from the Windows gladiator.dll.  DLL extent 0x100385B0..0x1003872D.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -346,11 +345,11 @@ unsigned short __cdecl CRC_ProcessString(const unsigned char *data, int length)
 // banner cited a nonexistent "CRC_ProcessByteString").  DEAD in Gladiator (the
 // equivalent loop is inlined in CRC_ProcessString).  The disasm scans the buffer using `[eax+ebp*1]` with eax=loop-counter and
 // ebp=base — the classic index/base swap, equivalent to data[i] for i in [0..len).
-void __cdecl CRC_ContinueProcessString(unsigned __int16 *crc, char *data, int len)
+void __cdecl CRC_ContinueProcessString(unsigned __int16 *crc, char *data, int length)
 {
   int i;
 
-  for ( i = 0; i < len; i++ )
+  for ( i = 0; i < length; i++ )
   {
     *crc = (*crc << 8) ^ crctable[(*crc >> 8) ^ data[i]];
   }

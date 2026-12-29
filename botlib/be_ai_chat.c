@@ -1,11 +1,10 @@
 /*
  * be_ai_chat.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1002A880..0x1002EC80.
+ * from the Windows gladiator.dll.  DLL extent 0x1002A880..0x1002ECFD.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -383,7 +382,7 @@ bot_synonymlist_t *__cdecl BotLoadSynonyms(char *filename)
     level = 0;
     synlist = NULL;
     lastsyn = NULL;
-    while ( PC_ReadTokenHandle(src, token.string) )
+    while ( PC_ReadToken(src, token.string) )
     {
       if ( token.type == TT_NUMBER )
       {
@@ -627,7 +626,7 @@ bot_randomlist_t *__cdecl BotLoadRandomStrings(char *filename)
     }
     randomlist = NULL;
     lastrandom = NULL;
-    while ( PC_ReadTokenHandle(source, token.string) )
+    while ( PC_ReadToken(source, token.string) )
     {
       if ( token.type != TT_NAME )
       {
@@ -820,7 +819,7 @@ bot_matchpiece_t *__cdecl BotLoadMatchPieces(source_t *source, const char *endto
   lastpiece = NULL;
   lastwasvariable = 0;
 
-  while ( PC_ReadTokenHandle(source, token.string) )
+  while ( PC_ReadToken(source, token.string) )
   {
     if ( token.type == TT_NUMBER && (token.subtype & TT_INTEGER) != 0 )
     {
@@ -958,7 +957,7 @@ bot_matchtemplate_t *__cdecl BotLoadMatchTemplates(char *matchfile)
   matches = NULL;
   lastmatch = NULL;
 
-  while ( PC_ReadTokenHandle(source, token.string) )
+  while ( PC_ReadToken(source, token.string) )
   {
     if ( token.type != TT_NUMBER || (token.subtype & TT_INTEGER) == 0 )
     {
@@ -974,7 +973,7 @@ bot_matchtemplate_t *__cdecl BotLoadMatchTemplates(char *matchfile)
       FreeSource(source);
       return NULL;
     }
-    while ( PC_ReadTokenHandle(source, token.string) )
+    while ( PC_ReadToken(source, token.string) )
     {
       if ( !strcmp(token.string, "}") )
         break;
@@ -1209,21 +1208,20 @@ bot_stringlist_t *__cdecl BotCheckChatMessageIntegrety(const char *message, bot_
 // it is an opaque transient allocation.
 void __cdecl BotCheckReplyChatIntegrety(bot_replychat_t *replychat)
 {
-  bot_replychat_t *rc;
+  bot_replychat_t   *rp;
   bot_chatmessage_t *cm;
-  bot_stringlist_t *result;
-  bot_stringlist_t *next;
+  bot_stringlist_t  *stringlist, *s, *nexts;
 
-  result = NULL;
-  for ( rc = replychat; rc; rc = rc->next )
+  stringlist = NULL;
+  for ( rp = replychat; rp; rp = rp->next )
   {
-    for ( cm = rc->firstchatmessage; cm; cm = cm->next )
-      result = BotCheckChatMessageIntegrety(cm->chatmessage, result);
+    for ( cm = rp->firstchatmessage; cm; cm = cm->next )
+      stringlist = BotCheckChatMessageIntegrety(cm->chatmessage, stringlist);
   }
-  for ( ; result; result = next )
+  for ( s = stringlist; s; s = nexts )
   {
-    next = result->next;
-    FreeMemory(result);
+    nexts = s->next;
+    FreeMemory(s);
   }
 }
 
@@ -1433,7 +1431,7 @@ bot_replychat_t *__cdecl BotLoadReplyChat(char *filename)
     return NULL;
   }
   replyhead = NULL;
-  while ( PC_ReadTokenHandle(source, token.string) )
+  while ( PC_ReadToken(source, token.string) )
   {
     if ( strcmp(token.string, "[") )
     {
@@ -1518,11 +1516,11 @@ bot_replychat_t *__cdecl BotLoadReplyChat(char *filename)
     rc->numchatmessages = 0;
     /* Q3's `while (!PC_CheckTokenString(source, "}"))`, not IDA's rotated
      * `if (!check) while (1) { ...; if (check) break; }`: with it the .so's
-     * control flow matches block for block.  What is left is register allocation
-     * in the five inlined BotFreeReplyChat copies (9 insns each: the .so keeps
-     * nextkey in ebp and caller-saves rc in eax) and a frame four spill slots
-     * smaller; the declaration order of both functions is inert.  IDA's
-     * `v1 = filename` alias is gone -- the .so reads the parameter slot directly. */
+     * control flow matches block for block.  The register allocation then hangs on
+     * FreeMemory returning void: in the five inlined BotFreeReplyChat copies the .so
+     * keeps `rc` in eax across the calls, which gcc never does around a call whose
+     * result it has to pick up from eax.  IDA's `v1 = filename` alias is gone --
+     * the .so reads the parameter slot directly. */
     while ( !PC_CheckTokenString(source, "}") )
     {
       if ( !BotLoadChatMessage(source, chatmessagestring) )
@@ -1614,7 +1612,7 @@ void *__cdecl BotLoadInitialChat(char *chatfile, char *chatname)
   cur_type = NULL;
   found    = 0;
 
-  while ( PC_ReadTokenHandle(src, token) )
+  while ( PC_ReadToken(src, token) )
   {
     if ( strcmp(token, "chat") )
     {
@@ -1776,7 +1774,7 @@ void *__cdecl BotLoadInitialChat(char *chatfile, char *chatname)
       ptr += sizeof(chatlist_t);
     }
     size = sizeof(chatlist_t);
-while ( PC_ReadTokenHandle(src, token) )
+while ( PC_ReadToken(src, token) )
 {
   if ( !strcmp(token, "chat") )
   {
@@ -1915,29 +1913,24 @@ static void BotFreeChatTree(chatlist_t *list)
 #endif
 // gladiator.dll: 1002DF70..1002DF94
 // gladi386.so:   0003CE5C..0003CE8E
-int __cdecl BotFreeChatFile(bot_chatstate_t *chatstate)
+void __cdecl BotFreeChatFile(bot_chatstate_t *chatstate)
 {
   chatlist_t *list;
 #if BOTLIB_NEED_SIDEBAND
   list = (chatlist_t *)BotChatDumpSlot(chatstate);
   if ( list )
     BotFreeChatTree(list);
-  BotChatDumpSlot(chatstate) = 0;
-  return 0;
 #else
-  int result;
   list = (chatlist_t *)BotChatDumpSlot(chatstate);
-  result = (int)(intptr_t)list;
-  if ( result )
-    result = FreeMemory(list);
-  BotChatDumpSlot(chatstate) = 0;
-  return result;
+  if ( list )
+    FreeMemory(list);
 #endif
+  BotChatDumpSlot(chatstate) = NULL;
 }
 
 // gladiator.dll: 1002DFB0..1002DFDE
 // gladi386.so:   0003CE90..0003CF55
-int __cdecl BotFreeChatState(bot_chatstate_t *cs)
+void __cdecl BotFreeChatState(bot_chatstate_t *cs)
 {
   bot_consolemessage_t *msg;
 
@@ -2070,7 +2063,7 @@ char *__cdecl BotChooseInitialChatMessage(chatlist_t *cs, char *type)
 
   for ( t = cs->types; t; t = t->next )
   {
-    if ( !_strcmpi(t->name, type) )
+    if ( !strcmpi(t->name, type) )
     {
       n = 0;
       for ( l = t->firstline; l; l = l->next )
@@ -2155,72 +2148,48 @@ void __cdecl BotInitialChat(bot_chatstate_t *cs, char *type, ...)
 
 // gladiator.dll: 1002E5D0..1002E752
 // gladi386.so:   0003D694..0003D87F
-/* Fuzzy-weight LHS / condition dumper: walk a chain of reply-chat key nodes and
- * pretty-print the pattern as `[...] = <weight>\n{\n`.  Per-node flags select prefix
- * and body:
- *   0x01 "&"        0x02 "!"        0x04 "name"     0x08 "\"<string>\""
- *   0x10 "(<inner>, …)" — each inner is "\"%s\"" for type 2, else "%d"
- *   0x20 "female"   0x40 "male"     0x80 "it"
- * Nodes are joined with ", ".  Q3 be_ai_chat.c's BotPrintReplyChatKeys, every
- * literal of the cascade included, in its Q3 slot between BotInitialChat and
- * BotReplyChat.  (An older banner here called it a fuzzy-weight dumper.)  DEAD. */
-void __cdecl BotPrintReplyChatKeys(bot_replychat_t *arg)
+/* Q3 be_ai_chat.c's text, in its Q3 slot between BotInitialChat and BotReplyChat.
+ * DEAD in Gladiator, kept by /INCREMENTAL. */
+void __cdecl BotPrintReplyChatKeys(bot_replychat_t *replychat)
 {
-  bot_replychatkey_t *edi;
-  bot_matchpiece_t   *esi;
-  int flags;
+  bot_replychatkey_t *key;
+  bot_matchpiece_t *mp;
 
   botimport.Print(PRT_MESSAGE, "[");
-
-  edi = arg->keys;
-  if (edi)
+  for ( key = replychat->keys; key; key = key->next )
   {
-
-  do {
-    flags = edi->flags;
-    if (flags & RCKFL_AND)
+    if ( key->flags & RCKFL_AND )
       botimport.Print(PRT_MESSAGE, "&");
-    else if (flags & RCKFL_NOT)
+    else if ( key->flags & RCKFL_NOT )
       botimport.Print(PRT_MESSAGE, "!");
-
-    flags = edi->flags;
-    if (flags & RCKFL_NAME) {
+    if ( key->flags & RCKFL_NAME )
       botimport.Print(PRT_MESSAGE, "name");
-    } else if (flags & RCKFL_GENDERFEMALE) {
+    else if ( key->flags & RCKFL_GENDERFEMALE )
       botimport.Print(PRT_MESSAGE, "female");
-    } else if (flags & RCKFL_GENDERMALE) {
+    else if ( key->flags & RCKFL_GENDERMALE )
       botimport.Print(PRT_MESSAGE, "male");
-    } else if (flags & RCKFL_GENDERLESS) {
+    else if ( key->flags & RCKFL_GENDERLESS )
       botimport.Print(PRT_MESSAGE, "it");
-    } else if (flags & RCKFL_VARIABLES) {
+    else if ( key->flags & RCKFL_VARIABLES )
+    {
       botimport.Print(PRT_MESSAGE, "(");
-      esi = edi->match;
-      if (esi) {
-        do {
-          if (esi->type == MT_STRING) {
-            botimport.Print(PRT_MESSAGE, "\"%s\"", esi->firststring->string);
-          } else {
-            botimport.Print(PRT_MESSAGE, "%d", esi->variable);
-          }
-          if (esi->next)
-            botimport.Print(PRT_MESSAGE, ", ");
-          esi = esi->next;
-        } while (esi);
+      for ( mp = key->match; mp; mp = mp->next )
+      {
+        if ( mp->type == MT_STRING )
+          botimport.Print(PRT_MESSAGE, "\"%s\"", mp->firststring->string);
+        else
+          botimport.Print(PRT_MESSAGE, "%d", mp->variable);
+        if ( mp->next )
+          botimport.Print(PRT_MESSAGE, ", ");
       }
       botimport.Print(PRT_MESSAGE, ")");
-    } else if (flags & RCKFL_STRING) {
-      botimport.Print(PRT_MESSAGE, "\"%s\"", edi->string);
     }
-
-    if (edi->next) {
+    else if ( key->flags & RCKFL_STRING )
+      botimport.Print(PRT_MESSAGE, "\"%s\"", key->string);
+    if ( key->next )
       botimport.Print(PRT_MESSAGE, ", ");
-    } else {
-      botimport.Print(PRT_MESSAGE, "] = %1.0f\n", arg->priority);
-    }
-
-    edi = edi->next;
-  } while (edi);
-
+    else
+      botimport.Print(PRT_MESSAGE, "] = %1.0f\n", replychat->priority);
   }
   botimport.Print(PRT_MESSAGE, "{\n");
 }

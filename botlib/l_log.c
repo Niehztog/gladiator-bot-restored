@@ -1,11 +1,10 @@
 /*
  * l_log.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10038BE0..0x10038F0F.
+ * from the Windows gladiator.dll.  DLL extent 0x10038BE0..0x10038EF1.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"

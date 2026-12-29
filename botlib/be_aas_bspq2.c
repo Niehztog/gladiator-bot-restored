@@ -1,11 +1,10 @@
 /*
  * be_aas_bspq2.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10003010..0x100085F0.
+ * from the Windows gladiator.dll.  DLL extent 0x10003010..0x1000860B.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -46,7 +45,7 @@ bspworld_t bspworld;
  *     loads a GOT slot that `.rel.got` names `botimport` and calls
  *     `[edi+0xc]` -- and ALL 30 of the .so's trace call sites go to it.
  *   - F680 (0xd0cc, 106 B) is the direct-AAS_TraceBSPModel body, and it is
- *     called by NOBODY.  We already had it, as sub_10005640 below, which the
+ *     called by NOBODY.  We already had it, as AAS_Trace2 below, which the
  *     DLL likewise keeps uncalled at 0x10005640.
  *
  * So the Linux build was routing every bot trace into the world BSP model
@@ -58,13 +57,11 @@ bsp_trace_t __cdecl AAS_Trace(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t end
   return botimport.Trace(start, mins, maxs, end, passent, contentmask);
 }
 
-/* BSP-leaf link heap.  Gladiator carries TWO link families and this is the
- * BSP-leaf one; the AAS-area trio at 0x1001AC00/0x1001AD50/0x1001ADA0 already
- * owns the Q3 cognate names (AAS_InitAASLinkHeap etc.).  They are distinguished
- * at every site: "max_bsplinks" vs "max_aaslinks", "empty bsp link heap" vs
- * "empty aas link heap", link->prev_leaf vs link->prev_area.  A verbatim
- * cognate name is impossible, so this trio stays unnamed — do NOT resolve it by
- * renaming the 0x1001ACxx family. */
+/* BSP-leaf link heap.  Gladiator has TWO link families: this one, and the AAS-area
+ * one at 0x1001AC00/0x1001AD50/0x1001ADA0 with Q3's names (AAS_InitAASLinkHeap etc.).
+ * They differ at every site: "max_bsplinks" vs "max_aaslinks", "empty bsp link heap"
+ * vs "empty aas link heap", link->prev_leaf vs link->prev_area.  Do not mix them up:
+ * the bodies are alike, and the per-function audits do not see a call to the twin. */
 // gladiator.dll: 10003080..1000308F
 // gladi386.so:   0000A444..0000A466
 /* Q3 be_aas_bspq3.c's AAS_PointContents: `return botimport.PointContents(point);`.
@@ -76,7 +73,7 @@ int __cdecl AAS_PointContents(vec3_t point)
 
 // gladiator.dll: 100030A0..10003162
 // gladi386.so:   0000A468..0000A722
-void sub_100030A0()
+void AAS_InitBSPLinkHeap()
 {
   int i;
   int count = bspworld.dword_1006957C;
@@ -106,7 +103,7 @@ void sub_100030A0()
 // gladi386.so:   0000A724..0000A76B
 // Walks the bsp_link freelist headed at dword_10069580 and prints
 // "%d free bsp links, %s\n".  DEAD in Gladiator.
-void __cdecl sub_100031B0(char *name)
+void __cdecl AAS_PrintFreeBSPLinks(char *name)
 {
   bsp_link_t *node;
   int count;
@@ -119,7 +116,7 @@ void __cdecl sub_100031B0(char *name)
 
 // gladiator.dll: 100031F0..10003221
 // gladi386.so:   0000A76C..0000A7BA
-bsp_link_t *sub_100031F0()
+bsp_link_t *AAS_AllocBSPLink()
 {
   bsp_link_t *result;
   bsp_link_t *next;
@@ -139,7 +136,7 @@ bsp_link_t *sub_100031F0()
 
 // gladiator.dll: 10003240..1000326B
 // gladi386.so:   0000A7BC..0000A80C
-void __cdecl sub_10003240(bsp_link_t *a1)
+void __cdecl AAS_FreeBSPLink(bsp_link_t *a1)
 {
   if ( bspworld.dword_10069580 )
     bspworld.dword_10069580->prev_ent = a1;
@@ -152,7 +149,7 @@ void __cdecl sub_10003240(bsp_link_t *a1)
 
 // gladiator.dll: 10003280..100032B6
 // gladi386.so:   0000A80C..0000A85C
-void sub_10003280()  /* InitBSPLinkedEntities */
+void AAS_InitBSPLinkedEntities()  /* InitBSPLinkedEntities */
 {
   if ( bspworld.dword_100674C0 )
   {
@@ -182,7 +179,7 @@ void sub_100032D0()
 /* Q3 engine cognate CM_PointLeafnum_r (qcommon/cm_test.c).  Q3 hardcodes the
  * world model's root; this takes an explicit modelnum and starts from
  * dmodels[modelnum].headnode, so inline sub-models work too. */
-int __cdecl CM_PointLeafnum(const vec3_t point, int modelnum)
+int __cdecl AAS_PointInBSPModelLeafNum(const vec3_t point, int modelnum)
 {
   vec_t d;
   dplane_t *plane;
@@ -216,11 +213,11 @@ int __cdecl CM_PointLeafnum(const vec3_t point, int modelnum)
 
 // gladiator.dll: 10003420..10003450
 // gladi386.so:   0000A990..0000AA3F
-dleaf_t *__cdecl sub_10003420(const vec3_t point, int modelnum)
+dleaf_t *__cdecl AAS_PointInBSPModelLeaf(const vec3_t point, int modelnum)
 {
   if ( !bspworld.dword_100674C0 )
     return 0;
-  return &bspworld.dleafs[CM_PointLeafnum(point, modelnum)];
+  return &bspworld.dleafs[AAS_PointInBSPModelLeafNum(point, modelnum)];
 }
 
 // gladiator.dll: 10003460..100034AF
@@ -234,8 +231,8 @@ dleaf_t *__cdecl sub_10003420(const vec3_t point, int modelnum)
  * duplicate was created because the ELF funcmap had F668 (0xa7bc, 80 B) paired
  * with sub_10003460 -- a pairing its own override row already flagged WEAK for
  * "19 real insns vs 33 ours" -- when F668 is actually a linked-list prepend on
- * `bspworld` (+0x20c0), i.e. sub_10003240.  The real RotatePoint is F673
- * (0xaa40, 113 B), which sits between F672=sub_10003420 and F674=AnglesToAxis
+ * `bspworld` (+0x20c0), i.e. AAS_FreeBSPLink.  The real RotatePoint is F673
+ * (0xaa40, 113 B), which sits between F672=AAS_PointInBSPModelLeaf and F674=CreateRotationMatrix
  * exactly as 0x10003460 sits between 0x10003420 and 0x100034D0 in the DLL.
  *
  * The `vec3_t tvec` + DotProduct spelling is the one that matters: it is
@@ -266,7 +263,7 @@ void __cdecl RotatePoint(vec3_t point, float matrix[3][3])
  * grouping parens: `angle` is a runtime value inside the left-associative parse
  * tree, so gcc cannot constant-fold M_PI*2 and keeps PI resident on the x87
  * stack for the whole function. */
-void __cdecl AnglesToAxis(const vec3_t angles, float axis[3][3])
+void __cdecl CreateRotationMatrix(const vec3_t angles, float axis[3][3])
 {
   /* Only THREE matrix buffers: the roll matrix is rebuilt in `yaw`, which is dead
      after the first concat.  Both originals say so -- the DLL and the .so each pass
@@ -339,10 +336,10 @@ qboolean __cdecl AAS_EntityCollision(int entnum, vec3_t start, vec3_t boxmins, v
    * entities, with the SOLID_BSP model trace nested under the same hit test.  The
    * .so orders the trace-field stores startsolid, allsolid, fraction, ..., ent.
    * IDA's version (a while(1) axis loop, absmins/absmaxs declared the other way
-   * round) cost ELF OUR-68 and PE 148 lines; this matches the DLL.  The .so is still
-   * OUR+15: reload spills `trace` out of edi to serve the spilled-parameter init
-   * insns because its pseudo has one reference fewer than `start` (36 vs 37 uses,
-   * order_regs_for_reload), where the original evidently had the reverse. */
+   * round) cost ELF OUR-68 and PE 148 lines; this matches both.  plane.dist is
+   * assigned whole in both arms: with the sign in a temporary and one shared
+   * `- exp_dist` after them, gcc counts one use of `trace` fewer than of `start` and
+   * spills it out of edi (order_regs_for_reload). */
   int i, j, side;
   float front, back, frac, planedist;
   vec3_t absmins, absmaxs, dir;
@@ -439,9 +436,8 @@ qboolean __cdecl AAS_EntityCollision(int entnum, vec3_t start, vec3_t boxmins, v
       trace->plane.normal[(i + 2) % 3] = 0;
       if (dir[i] > 0) trace->plane.normal[i] = -1;
       else trace->plane.normal[i] = 1;
-      if (dir[i] > 0) planedist = -trace->endpos[i];
-      else planedist = trace->endpos[i];
-      trace->plane.dist = planedist - trace->exp_dist;
+      if (dir[i] > 0) trace->plane.dist = -trace->endpos[i] - trace->exp_dist;
+      else trace->plane.dist = trace->endpos[i] - trace->exp_dist;
       trace->plane.type = i;
       return 1;
     } //end if
@@ -460,7 +456,7 @@ qboolean __cdecl AAS_EntityCollision(int entnum, vec3_t start, vec3_t boxmins, v
 
 // gladiator.dll: 10003BF0..10003C69
 // gladi386.so:   0000B350..0000B3CE
-int __cdecl sub_10003BF0(int leafnum, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, int passent, int contentmask, bsp_trace_t *trace)
+int __cdecl AAS_BSPLeafEntityCollision(int leafnum, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, int passent, int contentmask, bsp_trace_t *trace)
 {
   bsp_link_t *i; // esi
   int v10; // [esp+0h] [ebp-4h]
@@ -483,210 +479,150 @@ int __cdecl sub_10003BF0(int leafnum, vec3_t start, vec3_t boxmins, vec3_t boxma
 // gladi386.so:   0000B3D0..0000BA06
 /* Q3 engine cognate CM_TraceThroughBrush (qcommon/cm_trace.c): iterate a brush's
  * sides, expand each plane by the trace box, track the enter/leave fraction.  No
- * capsule/sphere collision — Q3 added that later. */
-int __cdecl CM_TraceThroughBrush(
-        dbrush_t *a1,
-        float *a2,
-        float *a3,
-        float *a4,
-        float *a5,
-        float *a6,
-        float *a7,
-        float *a8,
-        _DWORD *a9,
-        float *a10,
-        float *a11)
+ * capsule/sphere collision — Q3 added that later.
+ *
+ * `type` really is loaded twice.  The .so reads plane->type before the `rotated`
+ * test and the DLL inside the else arm: cl.exe drops the first load as a dead
+ * store, gcc drops the second as a common subexpression.  d1 and d2 are finished
+ * inside every arm, as in Q3; both compilers merge the equal tails themselves. */
+int __cdecl AAS_BSPBrushCollision(dbrush_t *brush, vec3_t origin, vec3_t angles, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, float *fraction, int *sidenum, float *exp_dist, vec3_t endpos)
 {
-  float v59[3][3]; // [esp+68h] [ebp-24h] BYREF
-  vec3_t vec; // [esp+5Ch] [ebp-30h] BYREF — line vec (VectorLength input)
-  vec3_t dir; // [esp+50h] [ebp-3Ch] BYREF — clipped-distance vec (VectorLength input)
-  vec3_t startp; // [esp+2Ch] [ebp-60h] — clipped start point
-  vec3_t endp; // [esp+44h] [ebp-48h] — clipped end point
-  vec3_t normal; // [esp+38h] [ebp-54h] BYREF — plane normal (RotatePoint input/output)
-  int v11; // edi
-  /* v16: BSP plane pointer — an `int` would truncate dplanes on 64-bit. */
-  dplane_t *v16;
-  int v17; // ecx
-  float v18; // st7
-  float v19; // st7
-  float v20; // st6
-  float v25; // st5
-  float v29; // st7
-  float v30; // st7
-  float v31; // st7
-  float v35; // [esp+10h] [ebp-7Ch]
-  int v36; // [esp+14h] [ebp-78h]
-  float v37; // [esp+14h] [ebp-78h]
-  float v38; // [esp+18h] [ebp-74h]
-  int v39; // [esp+1Ch] [ebp-70h]
-  int v42; // [esp+24h] [ebp-68h]
-  float v41; // [esp+20h] [ebp-6Ch]
-  int v40; // [esp+20h] [ebp-6Ch]
-  float v43; // [esp+28h] [ebp-64h]
+  float axis[3][3];
+  vec3_t vec, dir, startp, endp, normal;
+  int i, j, type;
+  int side, rotated, moved;
+  dplane_t *plane;
+  float dist, offset, d1, d2, frac, expdist;
 
   /* Truth-value assignments: gcc 2.7 expands `x = a || b || c` as "clear x,
    * test, set 1" -- the .so's store-before-test -- while cl.exe sinks the 0
    * into the last test exactly as it does for Q3's if/else `rotated`.  The
    * if/else costs the .so, `x = 0; if (...) x = 1;` costs the DLL. */
-  v39 = a3[0] || a3[1] || a3[2];
-  if ( v39 )
-    AnglesToAxis(a3, v59);
-  v40 = a2[0] || a2[1] || a2[2];
-  /* One shared zero, hoisted here with the other zero initialisers. */
-  v11 = 0;
-  v42 = 0;
-  v36 = 0;
-  VectorCopy(a4, startp);
-  VectorCopy(a7, endp);
-  if ( a1->numsides > 0 )
+  rotated = angles[0] || angles[1] || angles[2];
+  if ( rotated )
+    CreateRotationMatrix(angles, axis);
+  moved = origin[0] || origin[1] || origin[2];
+  side = 0;
+  VectorCopy(start, startp);
+  VectorCopy(end, endp);
+  for ( i = 0; i < brush->numsides; i++ )
   {
-    while ( 1 )
+    plane = &bspworld.dplanes[bspworld.dbrushsides[brush->firstside + i].planenum];
+    type = plane->type;
+    if ( rotated )
     {
-      v16 = &bspworld.dplanes[bspworld.dbrushsides[v11 + a1->firstside].planenum];
-      if ( v39 )
+      VectorCopy(plane->normal, normal);
+      RotatePoint(normal, axis);
+      type = 4;
+    }
+    else
+    {
+      type = plane->type;
+      VectorCopy(plane->normal, normal);
+    }
+    if ( moved )
+    {
+      if ( type < 3 )
       {
-        VectorCopy(v16->normal, normal);
-        RotatePoint(normal, v59);
-        v17 = 4;
+        if ( normal[type] > 0 )
+          dist = plane->dist + origin[type];
+        else
+          dist = plane->dist - origin[type];
       }
       else
       {
-        v17 = v16->type;
-        VectorCopy(v16->normal, normal);
+        dist = plane->dist + DotProduct(normal, origin);
       }
-      if ( v40 )
+    }
+    else
+    {
+      dist = plane->dist;
+    }
+    if ( type < 3 )
+    {
+      if ( boxmins && boxmaxs )
       {
-        if ( v17 < 3 )
+        if ( normal[type] > 0 )
+          offset = -boxmins[type];
+        else
+          offset = boxmaxs[type];
+      }
+      else
+      {
+        offset = 0;
+      }
+      dist += offset;
+      if ( normal[type] > 0 )
+      {
+        d1 = startp[type] - dist;
+        d2 = endp[type] - dist;
+      }
+      else
+      {
+        d1 = -startp[type] - dist;
+        d2 = -endp[type] - dist;
+      }
+    }
+    else
+    {
+      if ( boxmins && boxmaxs )
+      {
+        /* Two assignment statements, not a ternary: a float-valued ternary copies
+         * through the x87 stack where both originals use integer movs. */
+        for ( j = 0; j < 3; j++ )
         {
-          if ( normal[v17] > 0.0f )
-            v18 = a2[v17] + v16->dist;
+          if ( normal[j] > 0 )
+            vec[j] = boxmins[j];
           else
-            v18 = v16->dist - a2[v17];
-          v38 = v18;
+            vec[j] = boxmaxs[j];
         }
-        else
-        {
-          v38 = DotProduct(a2, normal) + v16->dist;
-        }
+        dir[0] = -normal[0];
+        dir[1] = -normal[1];
+        dir[2] = -normal[2];
+        offset = DotProduct(dir, vec);
       }
       else
       {
-        v38 = v16->dist;
+        offset = 0;
       }
-      if ( v17 < 3 )
+      dist += offset;
+      d1 = DotProduct(startp, normal) - dist;
+      d2 = DotProduct(normal, endp) - dist;
+    }
+    if ( d1 > -0.005 && d2 > -0.005 )
+      return 0;
+    if ( d1 >= 0.005 || d2 >= 0.005 )
+    {
+      if ( d1 > -0.005 )
       {
-        if ( a5 )
-        {
-          if ( a6 )
-          {
-            /* Positive guard: the `normal>0` arm is the warm fall-through and the
-             * `<=0` arm the cold jump target.  Inverting it swaps the blocks. */
-            if ( normal[v17] > 0.0f )
-            {
-              v19 = -a5[v17];
-            }
-            else
-            {
-              v19 = a6[v17];
-            }
-            goto LABEL_30;
-          }
-        }
-        v19 = 0.0;
-LABEL_30:
-        v20 = v19 + v38;
-        /* As above: the un-negated `normal>0` arm is the fall-through. */
-        if ( normal[v17] > 0.0f )
-        {
-          v35 = startp[v17] - v20;
-          v25 = endp[v17];
-        }
-        else
-        {
-          v35 = -startp[v17] - v20;
-          v25 = -endp[v17];
-        }
+        side = brush->firstside + i;
+        expdist = offset;
       }
-      else
+      if ( d1 > 0.005 )
       {
-        if ( a5 && a6 )
-        {
-          /* Per component, select a5 or a6 by the sign of normal[i].  Test
-           * positively (the a5 arm is inline) and use two assignment STATEMENTS,
-           * not a ternary — a float-valued ternary routes the copy through the
-           * x87 stack where the original uses integer movs. */
-          {
-            int _k;
-            for (_k = 0; _k < 3; _k++)
-            {
-              if ( normal[_k] > 0.0f )
-                vec[_k] = a5[_k];
-              else
-                vec[_k] = a6[_k];
-            }
-          }
-          dir[0] = -normal[0];
-          dir[1] = -normal[1];
-          dir[2] = -normal[2];
-          v11 = v36;
-          v19 = DotProduct(vec, dir);
-        }
-        else
-        {
-          v19 = 0.0;
-        }
-        v20 = v19 + v38;
-        /* DotProduct, as Q3's d1/d2: the [2]-first spelling IDA shows is only
-         * cl.exe's evaluation order, which the macro gives it anyway. */
-        v35 = DotProduct(startp, normal) - v20;
-        v25 = DotProduct(endp, normal);
+        frac = d1 / (d1 - d2);
+        startp[0] = startp[0] + (endp[0] - startp[0]) * frac;
+        startp[1] = startp[1] + (endp[1] - startp[1]) * frac;
+        startp[2] = startp[2] + (endp[2] - startp[2]) * frac;
       }
-      v37 = v25 - v20;
-      if ( v35 > -0.005 && v37 > -0.005 )
-        return 0;
-      if ( v35 >= 0.005 || v37 >= 0.005 )
+      else if ( d2 > 0.005 )
       {
-        if ( v35 > -0.005 )
-        {
-          /* v42 before v43: the .so computes the side index first, then copies the
-           * spilled v19 (gcc 2.7 does not schedule, so this is statement order). */
-          v42 = v11 + a1->firstside;
-          v43 = v19;
-        }
-        if ( v35 > 0.005 )
-        {
-          v29 = v35 / (v35 - v37);
-          startp[0] = (endp[0] - startp[0]) * v29 + startp[0];
-          startp[1] = (endp[1] - startp[1]) * v29 + startp[1];
-          startp[2] = (endp[2] - startp[2]) * v29 + startp[2];
-        }
-        else if ( v37 > 0.005 )
-        {
-          v30 = v35 / (v35 - v37);
-          endp[0] = (endp[0] - startp[0]) * v30 + startp[0];
-          endp[1] = (endp[1] - startp[1]) * v30 + startp[1];
-          endp[2] = (endp[2] - startp[2]) * v30 + startp[2];
-        }
-      }
-      v36 = ++v11;
-      if ( v11 >= a1->numsides )
-      {
-        break;
+        frac = d1 / (d1 - d2);
+        endp[0] = startp[0] + (endp[0] - startp[0]) * frac;
+        endp[1] = startp[1] + (endp[1] - startp[1]) * frac;
+        endp[2] = startp[2] + (endp[2] - startp[2]) * frac;
       }
     }
   }
-  VectorSubtract(a7, a4, vec);
-  VectorSubtract(startp, a4, dir);
-  v41 = VectorLength(dir);
-  v31 = v41 / VectorLength(vec);
-  if ( v31 < *a8 )
+  VectorSubtract(end, start, vec);
+  VectorSubtract(startp, start, dir);
+  frac = VectorLength(dir) / VectorLength(vec);
+  if ( frac < *fraction )
   {
-    *a8 = v31;
-    *a9 = v42;
-    *a10 = v43;
-    /* ONE grouped vec3 copy.  [1] and [2] are copied with integer movs, which a
-     * float-typed local would prevent. */
-    VectorCopy(startp, a11);
+    *fraction = frac;
+    *sidenum = side;
+    *exp_dist = expdist;
+    VectorCopy(startp, endpos);
     return 1;
   }
   return 0;
@@ -695,69 +631,53 @@ LABEL_30:
 // gladiator.dll: 10004310..1000448D
 // gladi386.so:   0000BA08..0000BBBA
 /* Q3 engine cognate CM_TraceThroughLeaf (qcommon/cm_trace.c).  No patch/curve
- * surfaces in Q2, so Q3's second leafsurfaces loop is absent. */
-int __cdecl CM_TraceThroughLeaf(int leafnum, vec3_t origin, vec3_t angles, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, int contentmask, bsp_trace_t *trace)
+ * surfaces in Q2, so Q3's second leafsurfaces loop is absent.  Q3's plain `for` and
+ * its `brushnum` local both matter to the .so: an empty leaf branches to the test
+ * after the loop there, not to the return. */
+int __cdecl AAS_BSPLeafBrushCollision(int leafnum, vec3_t origin, vec3_t angles, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, int contentmask, bsp_trace_t *trace)
 {
-  int v9; // ebp
-  /* v11: BSP leaf pointer for leaf `a1`. */
-  dleaf_t *v11;
-  dbrush_t *v13; // edi
-  int v16; // ecx
-  /* v17: BSP plane pointer for the hit brush side. */
-  dplane_t *v17;
-  float v20; // [esp+10h] [ebp-10h] BYREF — expanded plane dist filled by CM_TraceThroughBrush
-  vec3_t endpos; // [esp+14h] [ebp-Ch] BYREF — endpoint filled by CM_TraceThroughBrush via a11
-  int sidenum; // [esp+20h] [ebp+0h]
-  dbrush_t *v24; // [esp+24h] [ebp+4h]
+  int i, brushnum, sidenum;
+  dleaf_t *leaf;
+  dbrush_t *brush, *hitbrush;
+  dplane_t *plane;
+  float exp_dist;
+  vec3_t endpos;
 
-  v11 = &bspworld.dleafs[leafnum];
-  v9 = 0;
-  v24 = 0;
-  /* Compare against the loop counter v9 (=0), not a literal 0: that is what
-   * yields `cmp WORD,bp; jbe` instead of `je`.  Same skip-when-empty result. */
-  if ( v11->numleafbrushes <= (unsigned int)v9 )
-    goto fail;
-  do
+  leaf = &bspworld.dleafs[leafnum];
+  hitbrush = NULL;
+  for ( i = 0; i < leaf->numleafbrushes; i++ )
   {
-    int brushnum = bspworld.dleafbrushes[v9 + v11->firstleafbrush];
-    v13 = &bspworld.dbrushes[brushnum];
-    if ( (v13->contents & contentmask) != 0
-      && CM_TraceThroughBrush(v13, origin, angles, start, boxmins, boxmaxs, end, &trace->fraction, (_DWORD *)&sidenum, &v20, endpos) )
+    brushnum = bspworld.dleafbrushes[leaf->firstleafbrush + i];
+    brush = &bspworld.dbrushes[brushnum];
+    if ( brush->contents & contentmask )
     {
-      v24 = v13;
+      if ( AAS_BSPBrushCollision(brush, origin, angles, start, boxmins, boxmaxs, end, &trace->fraction, &sidenum, &exp_dist, endpos) )
+        hitbrush = brush;
     }
-    ++v9;
   }
-  while ( v9 < v11->numleafbrushes );
-  /* `if (v24)` rather than `if (!v24) goto fail`, so the fill code is the warm
-   * fall-through and the shared return-0 stays a cold tail block. */
-  if ( v24 )
+  if ( hitbrush )
   {
-  if ( endpos[0] == start[0] && endpos[1] == start[1] && endpos[2] == start[2] )
-  {
-    trace->allsolid   = 1;
-    trace->startsolid = 1;
-    trace->fraction   = 0;
+    if ( endpos[0] == start[0] && endpos[1] == start[1] && endpos[2] == start[2] )
+    {
+      trace->allsolid = 1;
+      trace->startsolid = 1;
+      trace->fraction = 0;
+    }
+    else
+    {
+      trace->allsolid = 0;
+      trace->startsolid = 0;
+    }
+    VectorCopy(endpos, trace->endpos);
+    trace->sidenum = sidenum;
+    plane = &bspworld.dplanes[bspworld.dbrushsides[sidenum].planenum];
+    VectorCopy(plane->normal, trace->plane.normal);
+    trace->plane.dist = plane->dist;
+    trace->plane.type = plane->type;
+    trace->exp_dist = exp_dist;
+    trace->contents = hitbrush->contents;
+    return 1;
   }
-  else
-  {
-    trace->allsolid   = 0;
-    trace->startsolid = 0;
-  }
-  VectorCopy(endpos, trace->endpos);
-  v16 = sidenum;
-  trace->sidenum = v16;
-  v17 = &bspworld.dplanes[bspworld.dbrushsides[v16].planenum];
-  VectorCopy(v17->normal, trace->plane.normal);
-  trace->plane.dist      = v17->dist;
-  trace->plane.type      = v17->type;
-  trace->exp_dist = v20;
-  trace->contents = v24->contents;
-  return 1;
-  }
-fail:
-  /* Both early-out guards share this ONE return-0 epilogue; a `return 0;` at
-   * each guard would emit two copies. */
   return 0;
 }
 
@@ -789,7 +709,9 @@ _Static_assert(sizeof(bsp_model_tracestack_t) == 40, "bsp_model_tracestack_t siz
  *   - `sideflags` is int[2][2] [box offset][side] -- the row addressing is what
  *     makes gcc hoist `&sideflags` into a register;
  *   - every push takes a fresh entry off the free list behind its own
- *     `if (!freelist) break;` (IDA had reused the entry just freed);
+ *     `if (!freelist)` that prints and returns (IDA had reused the entry just
+ *     freed); a `break` to one shared message after the loop changes the DLL's
+ *     register allocation, though not the .so's;
  *   - the flags are truth values (`rotated = a||b||c`, `side = dir[type] < 0`),
  *     the no-box split has its own `side2`, `positive` is an if/else;
  *   - the negated normal is a real vec3_t, and the dot products put the memory
@@ -854,7 +776,7 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
   else positive = 0;
   rotated = angles[0] || angles[1] || angles[2];
   if ( rotated )
-    AnglesToAxis(angles, axis);
+    CreateRotationMatrix(angles, axis);
   VectorAdd(modelorigin, bspworld.dmodels[modelnum].origin, origin);
   translated = origin[0] || origin[1] || origin[2];
   //initialize the free list
@@ -896,9 +818,9 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
       leafnum = -1 - nodenum;
       leaf = &bspworld.dleafs[leafnum];
       if ( leaf->numleafbrushes && (leaf->contents & contentmask) )
-        CM_TraceThroughLeaf(leafnum, origin, angles, start, boxmins, boxmaxs, end, contentmask, &trace);
+        AAS_BSPLeafBrushCollision(leafnum, origin, angles, start, boxmins, boxmaxs, end, contentmask, &trace);
       if ( bspworld.dword_10069584[leafnum] )
-        sub_10003BF0(leafnum, start, boxmins, boxmaxs, end, passent, contentmask, &trace);
+        AAS_BSPLeafEntityCollision(leafnum, start, boxmins, boxmaxs, end, passent, contentmask, &trace);
       continue;
     }
     node = &bspworld.dnodes[nodenum];
@@ -974,7 +896,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
       //the part on the side the trace line runs to
       if ( sideflags[0][side] || sideflags[1][side] )
       {
-        if ( !freelist ) break;
+        if ( !freelist )
+        {
+          botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+          return trace;
+        }
         tstack_p = freelist;
         freelist = TR_DEC(tstack_p->next);
         VectorCopy(cur_start, tstack_p->start);
@@ -989,7 +915,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
       //the part on the other side
       if ( sideflags[0][!side] || sideflags[1][!side] )
       {
-        if ( !freelist ) break;
+        if ( !freelist )
+        {
+          botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+          return trace;
+        }
         tstack_p = freelist;
         freelist = TR_DEC(tstack_p->next);
         VectorCopy(cur_start, tstack_p->start);
@@ -1029,7 +959,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
       {
         if ( frac1 >= 0 )
         {
-          if ( !freelist ) break;
+          if ( !freelist )
+          {
+            botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+            return trace;
+          }
           tstack_p = freelist;
           freelist = TR_DEC(tstack_p->next);
           VectorCopy(mid1, tstack_p->start);
@@ -1058,7 +992,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
         }
         else if ( frac2 >= 0 )
         {
-          if ( !freelist ) break;
+          if ( !freelist )
+          {
+            botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+            return trace;
+          }
           tstack_p = freelist;
           freelist = TR_DEC(tstack_p->next);
           VectorCopy(mid2, tstack_p->start);
@@ -1091,7 +1029,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
       {
         if ( frac2 >= 0 )
         {
-          if ( !freelist ) break;
+          if ( !freelist )
+          {
+            botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+            return trace;
+          }
           tstack_p = freelist;
           freelist = TR_DEC(tstack_p->next);
           VectorCopy(cur_start, tstack_p->start);
@@ -1104,7 +1046,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
         }
         else if ( frac1 >= 0 )
         {
-          if ( !freelist ) break;
+          if ( !freelist )
+          {
+            botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+            return trace;
+          }
           tstack_p = freelist;
           freelist = TR_DEC(tstack_p->next);
           VectorCopy(cur_start, tstack_p->start);
@@ -1132,7 +1078,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
       //the whole piece is in front of the plane
       if ( front > -0.005 && back > -0.005 )
       {
-        if ( !freelist ) break;
+        if ( !freelist )
+        {
+          botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+          return trace;
+        }
         tstack_p = freelist;
         freelist = TR_DEC(tstack_p->next);
         VectorCopy(cur_start, tstack_p->start);
@@ -1146,7 +1096,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
       //the whole piece is behind the plane
       else if ( front < 0.005 && back < 0.005 )
       {
-        if ( !freelist ) break;
+        if ( !freelist )
+        {
+          botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+          return trace;
+        }
         tstack_p = freelist;
         freelist = TR_DEC(tstack_p->next);
         VectorCopy(cur_start, tstack_p->start);
@@ -1165,7 +1119,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
         mid1[1] = cur_start[1] + (cur_end[1] - cur_start[1]) * frac1;
         mid1[2] = cur_start[2] + (cur_end[2] - cur_start[2]) * frac1;
         side2 = front < 0;
-        if ( !freelist ) break;
+        if ( !freelist )
+        {
+          botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+          return trace;
+        }
         tstack_p = freelist;
         freelist = TR_DEC(tstack_p->next);
         VectorCopy(mid1, tstack_p->start);
@@ -1175,7 +1133,11 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
         tstack_p->nodenum = node->children[!side2];
         tstack_p->next = TR_ENC(tracelist);
         tracelist = tstack_p;
-        if ( !freelist ) break;
+        if ( !freelist )
+        {
+          botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
+          return trace;
+        }
         tstack_p = freelist;
         freelist = TR_DEC(tstack_p->next);
         VectorCopy(cur_start, tstack_p->start);
@@ -1188,8 +1150,6 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
       }
     }
   }
-  botimport.Print(PRT_ERROR, "AAS_TraceBSPModel: out of trace lines\n");
-  return trace;
 #undef TR_ENC
 #undef TR_DEC
 }
@@ -1211,7 +1171,7 @@ bsp_trace_t __cdecl AAS_TraceBSPModel(
 // real's 0xc, OUR+4.  Returning bsp_trace_t BY VALUE, exactly like AAS_Trace,
 // is what forwards it.  (2026-08-16; the F680/F663 mix-up is written up on
 // AAS_Trace's own banner above.)
-bsp_trace_t __cdecl sub_10005640(vec3_t start, vec3_t boxmins, vec3_t boxmaxs,
+bsp_trace_t __cdecl AAS_Trace2(vec3_t start, vec3_t boxmins, vec3_t boxmaxs,
                                  vec3_t end, int passent, int contentmask)
 {
   vec3_t zero_vec;
@@ -1225,33 +1185,27 @@ bsp_trace_t __cdecl sub_10005640(vec3_t start, vec3_t boxmins, vec3_t boxmaxs,
 
 // gladiator.dll: 100056D0..10005767
 // gladi386.so:   0000D138..0000D1F6
-int __cdecl sub_100056D0(dbrush_t *a1, float *a2)
+int __cdecl AAS_InsideBrush(dbrush_t *brush, vec3_t point)
 {
-  int v3; // ebx
-  /* v5: same BSP-plane-pointer-truncation bug class as sub_100044F0:v14/v38.
-   * Original `int v5` truncated the selected dplane_t * on aarch64. */
-  dplane_t *v5;
-  int v6; // edx
-  float v8; // st7
+  int i;
+  float dist;
+  dplane_t *plane;
 
-  for ( v3 = 0; v3 < a1->numsides; ++v3 )
+  for ( i = 0; i < brush->numsides; i++ )
   {
-    v5 = &bspworld.dplanes[bspworld.dbrushsides[a1->firstside + v3].planenum];
-    v6 = v5->type;
-    if ( v6 < 3 )
+    plane = &bspworld.dplanes[bspworld.dbrushsides[brush->firstside + i].planenum];
+    if ( plane->type < 3 )
     {
-      /* axial plane shortcut: signbits of normal[v6] determine sign of a2[v6].
-       * Original asm uses fcomps result (C0|C3 = "<= 0") to decide negation. */
-      if ( v5->normal[v6] > 0.0f )
-        v8 = a2[v6];
+      if ( plane->normal[plane->type] > 0 )
+        dist = point[plane->type] - plane->dist;
       else
-        v8 = -a2[v6];
+        dist = -point[plane->type] - plane->dist;
     }
     else
     {
-      v8 = v5->normal[0] * *a2 + v5->normal[1] * a2[1] + v5->normal[2] * a2[2];
+      dist = DotProduct(plane->normal, point) - plane->dist;
     }
-    if ( v8 - v5->dist > 0.005 )
+    if ( dist > 0.005 )
       return 0;
   }
   return 1;
@@ -1288,9 +1242,9 @@ int __cdecl sub_100057A0(float *a1, int a2, float *a3, float *a4)
   v12[0] = -*a4;
   v12[1] = -a4[1];
   v12[2] = -a4[2];
-  AnglesToAxis(v12, v13);
+  CreateRotationMatrix(v12, v13);
   RotatePoint(v11, v13);
-  v6 = CM_PointLeafnum(v11, a2);
+  v6 = AAS_PointInBSPModelLeafNum(v11, a2);
   v7 = &bspworld.dleafs[v6];
   for ( v4 = 0; v4 < v7->numleafbrushes; ++v4 )
   {
@@ -1298,7 +1252,7 @@ int __cdecl sub_100057A0(float *a1, int a2, float *a3, float *a4)
 
     brushnum = bspworld.dleafbrushes[v4 + v7->firstleafbrush];
     v10 = &bspworld.dbrushes[brushnum];
-    if ( sub_100056D0(v10, v11) )
+    if ( AAS_InsideBrush(v10, v11) )
       return v10->contents;
   }
   for ( i = bspworld.dword_10069584[v6]; i; i = i->next_ent )
@@ -1328,7 +1282,7 @@ int __cdecl sub_100057A0(float *a1, int a2, float *a3, float *a4)
 // gladi386.so:   0000D5AC..0000D5EE
 /* Point-only flavour of sub_100057A0: the caller's vec3 as origin with
  * zero mins/maxs, i.e. a degenerate point box.  DEAD in Gladiator. */
-int __cdecl sub_10005A10(float *origin)
+int __cdecl AAS_PointContents2(float *origin)
 {
   vec3_t zero_vec;
   zero_vec[0] = 0.0f;
@@ -1344,7 +1298,7 @@ void __cdecl AAS_DecompressVis(int cluster, int visType)
   int c;
   int row;
   char *in;
-  unsigned char *out;   /* byte, like Q1's decompressed[]: AAS_InPVS reads it zero-extended */
+  unsigned char *out;   /* byte, like Q1's decompressed[]: AAS_inPVSorPHS reads it zero-extended */
 
   if ( cluster == bspworld.dword_10069564 )
     return;
@@ -1377,7 +1331,7 @@ void __cdecl AAS_DecompressVis(int cluster, int visType)
 
 // gladiator.dll: 10005B30..10005C1C
 // gladi386.so:   0000D6E4..0000D8EB
-BOOL __cdecl AAS_InPVS(float *p1, float *p2, int type)
+BOOL __cdecl AAS_inPVSorPHS(float *p1, float *p2, int type)
 {
   int cluster;
   dleaf_t *leaf1, *leaf2;
@@ -1392,7 +1346,7 @@ BOOL __cdecl AAS_InPVS(float *p1, float *p2, int type)
   }
   else
   {
-    leaf1 = sub_10003420(p1, 0);
+    leaf1 = AAS_PointInBSPModelLeaf(p1, 0);
     if ( leaf1->cluster == -1 )
       return 0;
     cluster = leaf1->cluster;
@@ -1401,7 +1355,7 @@ BOOL __cdecl AAS_InPVS(float *p1, float *p2, int type)
     bspworld.flt_10069574 = p1[2];
     bspworld.dword_10069568 = leaf1->area;
   }
-  leaf2 = sub_10003420(p2, 0);
+  leaf2 = AAS_PointInBSPModelLeaf(p2, 0);
   if ( leaf2->cluster == -1 )
     return 0;
   AAS_DecompressVis(cluster, type);
@@ -1417,21 +1371,21 @@ BOOL __cdecl AAS_InPVS(float *p1, float *p2, int type)
 // gladi386.so:   0000D8EC..0000D90F
 qboolean __cdecl AAS_inPVS(vec3_t p1, vec3_t p2)
 {
-  return AAS_InPVS(p1, p2, 0);
+  return AAS_inPVSorPHS(p1, p2, 0);
 }
 
 // gladiator.dll: 10005C90..10005CA5
 // gladi386.so:   0000D910..0000D933
-BOOL __cdecl sub_10005C90(float *a1, float *a2)
+BOOL __cdecl AAS_inPHS(vec3_t p1, vec3_t p2)
 {
-  return AAS_InPVS(a1, a2, 1);
+  return AAS_inPVSorPHS(p1, p2, 1);
 }
 
 // gladiator.dll: 10005CC0..10005CD5
 // gladi386.so:   0000D934..0000D95D
 /* Double-indirect lookup into the cluster-routing pointer table.  DEAD in
  * Gladiator — the live accessors index aasworld.clusterareacache directly. */
-int __cdecl sub_10005CC0(int a, int b)
+int __cdecl AAS_AreasConnected(int a, int b)
 {
   return ((int **)bspworld.dword_10067560)[a][b];
 }
@@ -1457,9 +1411,9 @@ int __cdecl sub_10005CC0(int a, int b)
  * dareaportals / both matrix pointers at each use.
  *
  * DEAD in Gladiator. */
-void __cdecl sub_10005CF0(int row_index, int value)
+void __cdecl AAS_SetAreaPortalState(int row_index, int value)
 {
-  int i, j, k, col;
+  int i, j, k;
   darea_t *area;
   dareaportal_t *portal;
 
@@ -1474,9 +1428,8 @@ void __cdecl sub_10005CF0(int row_index, int value)
 
     area = &bspworld.dareas[i];
     for (j = 0; j < area->numareaportals; j++) {
-      col = area->firstareaportal + j;
-      if (((int *)bspworld.dword_1006755C)[col] != 0) {
-        portal = &bspworld.dareaportals[col];
+      if (((int *)bspworld.dword_1006755C)[area->firstareaportal + j] != 0) {
+        portal = &bspworld.dareaportals[area->firstareaportal + j];
         ((int **)bspworld.dword_10067560)[i][portal->otherarea] = 1;
         ((int **)bspworld.dword_10067560)[portal->otherarea][i] = 1;
       }
@@ -1526,7 +1479,7 @@ void __cdecl AAS_BSPModelMinsMaxsOrigin(int modelnum, vec3_t angles, vec3_t mins
   VectorCopy(bspworld.dmodels[modelnum].mins, local_mins);
   VectorCopy(bspworld.dmodels[modelnum].maxs, local_maxs);
 
-  AnglesToAxis(angles, axis);   /* build 3x3 row-major rotation matrix */
+  CreateRotationMatrix(angles, axis);   /* build 3x3 row-major rotation matrix */
   ClearBounds(bb_mins, bb_maxs);
 
   /* Rotate all 8 AABB corners through `axis`.  `corner` must stay an array:
@@ -1573,7 +1526,7 @@ void __cdecl AAS_UnlinkFromBSPLeaves(bsp_link_t *leaves)
       next = result->next_ent;
       if ( next )
         next->prev_ent = result->prev_ent;
-      sub_10003240(result);
+      AAS_FreeBSPLink(result);
       result = v3;
     }
     while ( v3 );
@@ -1586,8 +1539,7 @@ void __cdecl AAS_UnlinkFromBSPLeaves(bsp_link_t *leaves)
  * front/back/spanning.  The BSP-plane TWIN of Q3's AAS_BoxOnPlaneSide2: Q3 keeps
  * that name in be_aas_sample.c on the AAS-plane copy at 0x1001C2E0, whose only
  * caller is AAS_AASLinkEntity exactly as in Q3.  This one serves AAS_BSPLinkEntity,
- * which Q3 stubs, so its own name is not recoverable -- it stays sub_ like the
- * BSP-leaf link-heap twins (see naming.md). */
+ * which Q3 stubs, so there is no name to take. */
 int __cdecl sub_10006100(vec3_t absmins, vec3_t absmaxs, float *p)
 {
   int    i, sides;
@@ -1649,7 +1601,7 @@ bsp_link_t *__cdecl AAS_BSPLinkEntity(vec3_t absmins, vec3_t absmaxs, int entnum
     if ( nodenum < 0 )
     {
       leafnum = -1 - nodenum;
-      newlink = sub_100031F0();
+      newlink = AAS_AllocBSPLink();
       if ( !newlink )
         return link;
       newlink->entnum    = entnum;
@@ -1707,7 +1659,7 @@ bsp_link_t *__cdecl AAS_BSPLinkEntity(vec3_t absmins, vec3_t absmaxs, int entnum
  * marker.  Every chain is released with AAS_UnlinkFromBSPLeaves, NULL included.
  *
  * DEAD in Gladiator. */
-int __cdecl sub_100063D0(vec3_t mins, vec3_t maxs, int *list, int maxcount)
+int __cdecl AAS_BoxEntities(vec3_t absmins, vec3_t absmaxs, int *list, int maxcount)
 {
   bsp_link_t *linkhead;
   bsp_link_t *link;
@@ -1720,7 +1672,7 @@ int __cdecl sub_100063D0(vec3_t mins, vec3_t maxs, int *list, int maxcount)
   bsp_entdata_t entdata;      /* AAS_EntityBSPData destination — 56 B */
 
   count = 0;
-  linkhead = AAS_BSPLinkEntity(mins, maxs, 0, 0);
+  linkhead = AAS_BSPLinkEntity(absmins, absmaxs, 0, 0);
   /* NO early `if (!linkhead) return 0;` — the original's test is this loop's entry
    * guard and lands on the shared exit, so the NULL path still calls
    * AAS_UnlinkFromBSPLeaves(NULL), which tolerates it. */
@@ -1743,18 +1695,18 @@ int __cdecl sub_100063D0(vec3_t mins, vec3_t maxs, int *list, int maxcount)
         /* All six bounds are the correct ones.  The two textually identical
          * `fld [esp+0x3c]` in the original read DIFFERENT fields: the first runs
          * while esp is still 8 lower, so it is absmins[0], the second absmins[2]. */
-        if (entdata.absmins[0] <= maxs[0]
-         && entdata.absmaxs[0] >= mins[0]
-         && entdata.absmins[1] <= maxs[1]
-         && entdata.absmaxs[1] >= mins[1]
-         && entdata.absmins[2] <= maxs[2]
-         && entdata.absmaxs[2] >= mins[2]) {
+        if (entdata.absmins[0] <= absmaxs[0]
+         && entdata.absmaxs[0] >= absmins[0]
+         && entdata.absmins[1] <= absmaxs[1]
+         && entdata.absmaxs[1] >= absmins[1]
+         && entdata.absmins[2] <= absmaxs[2]
+         && entdata.absmaxs[2] >= absmins[2]) {
           solid = entdata.solid;
           if (solid == 1 || solid == 2) {
             list[count++] = ent_link->entnum;
           } else if (solid == 3) {
             /* 4th arg is entdata.modelnum, not entnum. */
-            brush_links = AAS_BSPLinkEntity(mins, maxs, 0, entdata.modelnum);
+            brush_links = AAS_BSPLinkEntity(absmins, absmaxs, 0, entdata.modelnum);
             /* No `if (brush_links)` guard either — the NULL case unlinks NULL.  The
              * hit is reported by BREAKing to the shared post-loop re-check. */
             for (brush_iter = brush_links; brush_iter; brush_iter = brush_iter->next_leaf) {
@@ -2007,7 +1959,7 @@ bsp_entity_t *AAS_ParseBSPEntities(void)
  * The declaration order is the .so's spill-slot order (side, i, b, surf,
  * extents, node from the top of its frame down): gcc 2.7 assigns spilled
  * pseudos their slots in creation order, which is declaration order. */
-int __cdecl RecursiveLightPoint(int nodenum, float *start, float *end, float *lightspot, int *pointcolor)
+int __cdecl AAS_BSPTraceLight_r(int nodenum, float *start, float *end, float *lightspot, int *pointcolor)
 {
   float front, back, frac;
   int side;
@@ -2041,7 +1993,7 @@ int __cdecl RecursiveLightPoint(int nodenum, float *start, float *end, float *li
   side = front < 0;
 
   if (side == (back < 0))
-    return RecursiveLightPoint(node->children[side], start, end, lightspot, pointcolor);
+    return AAS_BSPTraceLight_r(node->children[side], start, end, lightspot, pointcolor);
 
   frac = front / (front-back);
   mid[0] = start[0] + (end[0] - start[0])*frac;
@@ -2049,7 +2001,7 @@ int __cdecl RecursiveLightPoint(int nodenum, float *start, float *end, float *li
   mid[2] = start[2] + (end[2] - start[2])*frac;
 
   // go down front side
-  if (RecursiveLightPoint(node->children[side], start, mid, lightspot, pointcolor))
+  if (AAS_BSPTraceLight_r(node->children[side], start, mid, lightspot, pointcolor))
     return 1;    // hit something
 
   // check for impact on this node
@@ -2101,24 +2053,24 @@ int __cdecl RecursiveLightPoint(int nodenum, float *start, float *end, float *li
   }
 
   // go down back side
-  return RecursiveLightPoint(node->children[!side], mid, end, lightspot, pointcolor);
+  return AAS_BSPTraceLight_r(node->children[!side], mid, end, lightspot, pointcolor);
 }
 
 // gladiator.dll: 10007150..100071BC
 // gladi386.so:   0000F0A4..0000F125
-/* Static-light helper for AAS_BSPTraceLight: traces model 0 via
- * RecursiveLightPoint, returning endpos plus the surface RGB.  Q3 stubs the whole
+/* Static-light helper for AAS_TraceLight: traces model 0 via
+ * AAS_BSPTraceLight_r, returning endpos plus the surface RGB.  Q3 stubs the whole
  * BSPTraceLight feature, so there is no cognate name. */
-int __cdecl sub_10007150(intptr_t start, intptr_t end, intptr_t endpos, _DWORD *red, _DWORD *green, _DWORD *blue)
+int __cdecl AAS_BSPTraceLight(intptr_t start, intptr_t end, intptr_t endpos, _DWORD *red, _DWORD *green, _DWORD *blue)
 {
-  /* int[3], not float[3]: RecursiveLightPoint writes the RGB samples as ints and
+  /* int[3], not float[3]: AAS_BSPTraceLight_r writes the RGB samples as ints and
    * the original copies them out with plain movs.  Typed float, the copy becomes a
    * float->int conversion that truncates the denormal-looking samples to 0. */
   int v7[3]; // [esp+0h] [ebp-Ch] BYREF
 
   if ( !bspworld.dword_100674C0 )
     return 0;
-  if ( !bspworld.dlightdata || !RecursiveLightPoint(bspworld.dmodels[0].headnode, (float *)start, (float *)end, (float *)endpos, v7) )
+  if ( !bspworld.dlightdata || !AAS_BSPTraceLight_r(bspworld.dmodels[0].headnode, (float *)start, (float *)end, (float *)endpos, v7) )
     return 0;
   *red = v7[0];
   *green = v7[1];
@@ -2131,7 +2083,8 @@ int __cdecl sub_10007150(intptr_t start, intptr_t end, intptr_t endpos, _DWORD *
 /* Quake 1 `WinQuake/model.c` CalcSurfaceExtents, walking the BSP file lumps
  * instead of a loaded model_t and writing an 8-byte {short texturemins[2]; short
  * extents[2]} record per face into the dword_10067558 side table.  Consumed by
- * RecursiveLightPoint.
+ * AAS_BSPTraceLight_r.  The jump table of gladiator.dll shows that the function had
+ * another name here (asm_matching/msvc6/linknames.h).
  *
  * Deliberate deviations from Q1 — do NOT restore:
  *   - mins init is 99999.0f, not id's 999999 (maxs is -99999.0f as in Q1)
@@ -2194,14 +2147,14 @@ void CalcSurfaceExtents()
 // gladi386.so:   0000F4D0..0000FC69
 /* No parameters: the `a1` the decompiler shows is a phantom __fastcall arg — the
  * prologue's `push ecx` only reserves a local slot, and the sole caller sets up
- * no ecx at all.  Named from its cognate Q2_SwapBSPFile in bspc/l_bsp_q2.c,
- * minus bspc's `todisk` reverse direction.
+ * no ecx at all.  Cognate: Q2_SwapBSPFile in bspc/l_bsp_q2.c, minus its `todisk`
+ * reverse direction.
  *
  * void, like bspc's: gladi386.so's epilogue is a bare `pop/pop/pop/pop; add esp,8;
  * ret` with nothing written to eax, and IDA's `result = bspworld.nummodels` inside
  * the models loop is what lets gcc hoist `nummodels` out of the loop guard -- the
  * original re-reads it from memory on every iteration, as aliasing requires. */
-void Q2_SwapBSPFile(void)
+void AAS_SwapBSPData(void)
 {
   /* ONE counter for all four lump loops.  IDA lists i/j/k/m at the same
    * [esp+10h] because MSVC6 coalesced them; gcc 2.7 does NOT coalesce, so every
@@ -2308,7 +2261,7 @@ void Q2_SwapBSPFile(void)
   {
     /* The LittleShort round-trip must stay (identity on little-endian): without it
      * an uninitialised temp lands on every brush's planenum at map-load time and
-     * intermittently drives CM_TraceThroughBrush into an out-of-range plane. */
+     * intermittently drives AAS_BSPBrushCollision into an out-of-range plane. */
     bspworld.dbrushsides[i].planenum = LittleShort(bspworld.dbrushsides[i].planenum);
     bspworld.dbrushsides[i].texinfo  = LittleShort(bspworld.dbrushsides[i].texinfo);
   }
@@ -2338,7 +2291,7 @@ void Q2_SwapBSPFile(void)
   }
 }
 
-// 1000775A: Q2_SwapBSPFile brushsides loop — the LittleShort round-trip.
+// 1000775A: AAS_SwapBSPData brushsides loop — the LittleShort round-trip.
 //            See note inside the function.
 // gladiator.dll: 10007980..10007BAD
 // gladi386.so:   0000FC6C..0001000F
@@ -2422,7 +2375,7 @@ void AAS_DumpBSPData()
 
 // gladiator.dll: 10007C40..10007CFD
 // gladi386.so:   00010010..000100EE
-void *__cdecl sub_10007C40(FILE *Stream, int Offset, size_t ElementSize, int a4, char *ArgList)
+void *__cdecl AAS_LoadBSPLump(FILE *Stream, int Offset, size_t ElementSize, int a4, char *ArgList)
 {
   void *v6; // esi
 
@@ -2500,19 +2453,19 @@ int AAS_LoadBSPFile(char *FileName, int Offset, int Length)
   }
   ofs = Offset + LittleLong(bsp_h.lumps[0].fileofs);
   length = LittleLong(bsp_h.lumps[0].filelen);
-  bspworld.dentdata = sub_10007C40(v4, ofs, length, 1, "entity");
+  bspworld.dentdata = AAS_LoadBSPLump(v4, ofs, length, 1, "entity");
   if ( !bspworld.dentdata )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.entdatasize = length;
   ofs = Offset + LittleLong(bsp_h.lumps[1].fileofs);
   length = LittleLong(bsp_h.lumps[1].filelen);
-  bspworld.dplanes = sub_10007C40(v4, ofs, length, 20, "planes");
+  bspworld.dplanes = AAS_LoadBSPLump(v4, ofs, length, 20, "planes");
   if ( !bspworld.dplanes )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numplanes = length / 0x14;
   ofs = Offset + LittleLong(bsp_h.lumps[2].fileofs);
   length = LittleLong(bsp_h.lumps[2].filelen);
-  bspworld.dvertexes = sub_10007C40(v4, ofs, length, 12, "vertexes");
+  bspworld.dvertexes = AAS_LoadBSPLump(v4, ofs, length, 12, "vertexes");
   if ( !bspworld.dvertexes )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numvertexes = length / 0xC;
@@ -2520,7 +2473,7 @@ int AAS_LoadBSPFile(char *FileName, int Offset, int Length)
   length = LittleLong(bsp_h.lumps[3].filelen);
   if ( length )
   {
-    bspworld.dvisdata = sub_10007C40(v4, ofs, length, 1, "visibility");
+    bspworld.dvisdata = AAS_LoadBSPLump(v4, ofs, length, 1, "visibility");
     if ( !bspworld.dvisdata )
       return BLERR_CANNOTREADBSPLUMP;
   }
@@ -2533,19 +2486,19 @@ int AAS_LoadBSPFile(char *FileName, int Offset, int Length)
   bspworld.dvis = (dvis_t *)bspworld.dvisdata;
   ofs = Offset + LittleLong(bsp_h.lumps[4].fileofs);
   length = LittleLong(bsp_h.lumps[4].filelen);
-  bspworld.dnodes = sub_10007C40(v4, ofs, length, 28, "nodes");
+  bspworld.dnodes = AAS_LoadBSPLump(v4, ofs, length, 28, "nodes");
   if ( !bspworld.dnodes )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numnodes = length / 0x1C;
   ofs = Offset + LittleLong(bsp_h.lumps[5].fileofs);
   length = LittleLong(bsp_h.lumps[5].filelen);
-  bspworld.texinfo = sub_10007C40(v4, ofs, length, 76, "texinfo");
+  bspworld.texinfo = AAS_LoadBSPLump(v4, ofs, length, 76, "texinfo");
   if ( !bspworld.texinfo )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numtexinfo = length / 0x4C;
   ofs = Offset + LittleLong(bsp_h.lumps[6].fileofs);
   length = LittleLong(bsp_h.lumps[6].filelen);
-  bspworld.dfaces = sub_10007C40(v4, ofs, length, 20, "faces");
+  bspworld.dfaces = AAS_LoadBSPLump(v4, ofs, length, 20, "faces");
   if ( !bspworld.dfaces )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numfaces = length / 0x14;
@@ -2553,7 +2506,7 @@ int AAS_LoadBSPFile(char *FileName, int Offset, int Length)
   length = LittleLong(bsp_h.lumps[7].filelen);
   if ( length )
   {
-    bspworld.dlightdata = sub_10007C40(v4, ofs, length, 1, "lightning");
+    bspworld.dlightdata = AAS_LoadBSPLump(v4, ofs, length, 1, "lightning");
     if ( !bspworld.dlightdata )
       return BLERR_CANNOTREADBSPLUMP;
   }
@@ -2565,58 +2518,58 @@ int AAS_LoadBSPFile(char *FileName, int Offset, int Length)
   bspworld.lightdatasize = length;
   ofs = Offset + LittleLong(bsp_h.lumps[8].fileofs);
   length = LittleLong(bsp_h.lumps[8].filelen);
-  bspworld.dleafs = sub_10007C40(v4, ofs, length, 28, "leafs");
+  bspworld.dleafs = AAS_LoadBSPLump(v4, ofs, length, 28, "leafs");
   if ( !bspworld.dleafs )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numleafs = length / 0x1C;
   ofs = Offset + LittleLong(bsp_h.lumps[9].fileofs);
   length = LittleLong(bsp_h.lumps[9].filelen);
-  bspworld.dleaffaces = sub_10007C40(v4, ofs, length, 2, "leaf faces");
+  bspworld.dleaffaces = AAS_LoadBSPLump(v4, ofs, length, 2, "leaf faces");
   if ( !bspworld.dleaffaces )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numleaffaces = length >> 1;
   ofs = Offset + LittleLong(bsp_h.lumps[10].fileofs);
   length = LittleLong(bsp_h.lumps[10].filelen);
-  bspworld.dleafbrushes = sub_10007C40(v4, ofs, length, 2, "leaf brushes");
+  bspworld.dleafbrushes = AAS_LoadBSPLump(v4, ofs, length, 2, "leaf brushes");
   if ( !bspworld.dleafbrushes )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numleafbrushes = length >> 1;
   ofs = Offset + LittleLong(bsp_h.lumps[11].fileofs);
   length = LittleLong(bsp_h.lumps[11].filelen);
-  bspworld.dedges = sub_10007C40(v4, ofs, length, 4, "edges");
+  bspworld.dedges = AAS_LoadBSPLump(v4, ofs, length, 4, "edges");
   if ( !bspworld.dedges )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numedges = length >> 2;
   ofs = Offset + LittleLong(bsp_h.lumps[12].fileofs);
   length = LittleLong(bsp_h.lumps[12].filelen);
-  bspworld.dsurfedges = sub_10007C40(v4, ofs, length, 4, "surfedges");
+  bspworld.dsurfedges = AAS_LoadBSPLump(v4, ofs, length, 4, "surfedges");
   if ( !bspworld.dsurfedges )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numsurfedges = length >> 2;
   ofs = Offset + LittleLong(bsp_h.lumps[13].fileofs);
   length = LittleLong(bsp_h.lumps[13].filelen);
-  bspworld.dmodels = sub_10007C40(v4, ofs, length, 48, "models");
+  bspworld.dmodels = AAS_LoadBSPLump(v4, ofs, length, 48, "models");
   if ( !bspworld.dmodels )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.nummodels = length / 0x30;
   ofs = Offset + LittleLong(bsp_h.lumps[14].fileofs);
   length = LittleLong(bsp_h.lumps[14].filelen);
-  bspworld.dbrushes = sub_10007C40(v4, ofs, length, 12, "brushes");
+  bspworld.dbrushes = AAS_LoadBSPLump(v4, ofs, length, 12, "brushes");
   if ( !bspworld.dbrushes )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numbrushes = length / 0xC;
   ofs = Offset + LittleLong(bsp_h.lumps[15].fileofs);
   length = LittleLong(bsp_h.lumps[15].filelen);
-  bspworld.dbrushsides = sub_10007C40(v4, ofs, length, 4, "brush sides");
+  bspworld.dbrushsides = AAS_LoadBSPLump(v4, ofs, length, 4, "brush sides");
   if ( !bspworld.dbrushsides )
     return BLERR_CANNOTREADBSPLUMP;
   bspworld.numbrushsides = length >> 2;
-  Q2_SwapBSPFile();
+  AAS_SwapBSPData();
   bspworld.dword_100674C0 = 1;
   fclose(v4);
   CalcSurfaceExtents();
-  sub_100030A0();
-  sub_10003280();
+  AAS_InitBSPLinkHeap();
+  AAS_InitBSPLinkedEntities();
   sub_100032D0();
   return BLERR_NOERROR;
 }
@@ -2625,5 +2578,5 @@ int AAS_LoadBSPFile(char *FileName, int Offset, int Length)
 // gladi386.so:   000111C0..000111F1
 int sub_100085F0()
 {
-  return sub_10037850(aasworld.mapname, bspworld.dentdata, bspworld.entdatasize);
+  return CheckFileCRC(aasworld.mapname, bspworld.dentdata, bspworld.entdatasize);
 }

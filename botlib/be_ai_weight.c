@@ -1,11 +1,10 @@
 /*
  * be_ai_weight.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10035700..0x10037020.
+ * from the Windows gladiator.dll.  DLL extent 0x10035700..0x10037070.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -89,7 +88,7 @@ int __cdecl ReadFuzzyWeight(source_t *source, fuzzyseperator_t *fs)
 // gladiator.dll: 10035960..10035991
 // gladi386.so:   000469DC..00046A20
 // Recursively free a fuzzy decision-tree subtree (child + next siblings +
-// own node). LIVE: paired with FreeWeightConfig2 on bot teardown.
+// own node). LIVE: paired with FreeWeightConfig on bot teardown.
 void __cdecl FreeFuzzySeperators_r(fuzzyseperator_t *fs)
 {
   fuzzyseperator_t *v2; // edi
@@ -109,7 +108,7 @@ void __cdecl FreeFuzzySeperators_r(fuzzyseperator_t *fs)
 // gladi386.so:   00046A20..00046ABE
 // Free a full weightconfig_t (all weight_t entries + their trees + name
 // strings + the container). LIVE: called when releasing a bot.
-void __cdecl FreeWeightConfig2(weightconfig_t *config)
+void __cdecl FreeWeightConfig(weightconfig_t *config)
 {
   int i;
 
@@ -292,7 +291,7 @@ weightconfig_t *__cdecl ReadWeightConfig(char *filename)
   }
  cfg = (weightconfig_t *)GetClearedMemory(sizeof(weightconfig_t));
  cfg->numweights = 0;
- while ( PC_ReadTokenHandle(src, token.string) )
+ while ( PC_ReadToken(src, token.string) )
  {
    if ( !strcmp(token.string, "weight") )
    {
@@ -303,7 +302,7 @@ weightconfig_t *__cdecl ReadWeightConfig(char *filename)
      }
      if ( !PC_ExpectTokenType(src, TT_STRING, 0, token.string) )
      {
-       FreeWeightConfig2(cfg);
+       FreeWeightConfig(cfg);
        FreeSource(src);
        return 0;
      }
@@ -312,7 +311,7 @@ weightconfig_t *__cdecl ReadWeightConfig(char *filename)
      strcpy(cfg->weights[cfg->numweights].name, token.string);
      if ( !PC_ExpectAnyToken(src, token.string) )
      {
-       FreeWeightConfig2(cfg);
+       FreeWeightConfig(cfg);
        FreeSource(src);
        return 0;
      }
@@ -322,7 +321,7 @@ weightconfig_t *__cdecl ReadWeightConfig(char *filename)
        has_balance = 1;
        if ( !PC_ExpectAnyToken(src, token.string) )
        {
-         FreeWeightConfig2(cfg);
+         FreeWeightConfig(cfg);
          FreeSource(src);
          return 0;
        }
@@ -332,7 +331,7 @@ weightconfig_t *__cdecl ReadWeightConfig(char *filename)
        sep = ReadFuzzySeperators_r(src);
        if ( !sep )
        {
-         FreeWeightConfig2(cfg);
+         FreeWeightConfig(cfg);
          FreeSource(src);
          return 0;
        }
@@ -348,7 +347,7 @@ weightconfig_t *__cdecl ReadWeightConfig(char *filename)
        if ( !ReadFuzzyWeight(src, sep) )
        {
          FreeMemory(sep);
-         FreeWeightConfig2(cfg);
+         FreeWeightConfig(cfg);
          FreeSource(src);
          return 0;
        }
@@ -357,13 +356,13 @@ weightconfig_t *__cdecl ReadWeightConfig(char *filename)
      else
      {
        SourceError(src, "invalid name %s\n", token.string);
-       FreeWeightConfig2(cfg);
+       FreeWeightConfig(cfg);
        FreeSource(src);
        return 0;
      }
      if ( has_balance && !PC_ExpectTokenString(src, "}") )
      {
-       FreeWeightConfig2(cfg);
+       FreeWeightConfig(cfg);
        FreeSource(src);
        return 0;
      }
@@ -372,7 +371,7 @@ weightconfig_t *__cdecl ReadWeightConfig(char *filename)
    else
    {
      SourceError(src, "invalid name %s\n", token.string);
-     FreeWeightConfig2(cfg);
+     FreeWeightConfig(cfg);
      FreeSource(src);
      return 0;
    }
@@ -667,15 +666,13 @@ void __cdecl EvolveFuzzySeperator_r(fuzzyseperator_t *fs)
 // gladi386.so:   000480E4..0004811F
 /* Run EvolveFuzzySeperator_r over every weight in the config — the outer driver
  * of the GA pipeline, matching Q3's EvolveFuzzyNetwork.  DEAD in Gladiator. */
-void __cdecl EvolveWeightConfig(int *config)
+void __cdecl EvolveWeightConfig(weightconfig_t *config)
 {
   int i;
-  int off;
 
-  for ( i = 0; i < config[0]; ++i )
+  for ( i = 0; i < config->numweights; i++ )
   {
-    off = i * 8;
-    EvolveFuzzySeperator_r((fuzzyseperator_t *)*(int *)((char *)config + off + 8));
+    EvolveFuzzySeperator_r(config->weights[i].firstseperator);
   }
 }
 
@@ -740,7 +737,7 @@ void __cdecl ScaleWeight(weightconfig_t *config, char *name, float scale)
 // gladi386.so:   000482A8..0004832F
 // GA crossover operator: blends two parent trees into a child tree by recursively
 // averaging seperator thresholds and leaf weights.  DEAD in Gladiator.
-void __cdecl InterbreedFuzzySeperator_r(fuzzyseperator_t *fs1, fuzzyseperator_t *fs2)
+void __cdecl MergeFuzzySeperator_r(fuzzyseperator_t *fs1, fuzzyseperator_t *fs2)
 {
   fuzzyseperator_t *child; // eax
   fuzzyseperator_t *next;  // esi/eax
@@ -767,7 +764,7 @@ void __cdecl InterbreedFuzzySeperator_r(fuzzyseperator_t *fs1, fuzzyseperator_t 
       botimport.Print(PRT_ERROR, "can't merge weight configs\n");
       return;
     }
-    InterbreedFuzzySeperator_r(child, fs2->child);
+    MergeFuzzySeperator_r(child, fs2->child);
   }
   else if ( fs1->type == WT_BALANCE )
   {
@@ -786,7 +783,7 @@ void __cdecl InterbreedFuzzySeperator_r(fuzzyseperator_t *fs1, fuzzyseperator_t 
       botimport.Print(PRT_ERROR, "can't merge weight configs\n");
       return;
     }
-    InterbreedFuzzySeperator_r(next, 0);
+    MergeFuzzySeperator_r(next, 0);
   }
 }
 
@@ -794,10 +791,10 @@ void __cdecl InterbreedFuzzySeperator_r(fuzzyseperator_t *fs1, fuzzyseperator_t 
 // gladi386.so:   00048330..00048409
 // Top-level pair-wise interbreed of two weightconfig_t's.  Bails with "can't merge
 // weight configs\n" if the configs' numweights disagree; otherwise calls
-// InterbreedFuzzySeperator_r on every
+// MergeFuzzySeperator_r on every
 // (a->weights[i].firstseperator, b->weights[i].firstseperator) pair.  The public
 // entry to the GA crossover.  DEAD in Gladiator.
-void __cdecl InterbreedWeightConfigs(weightconfig_t *a, weightconfig_t *b)
+void __cdecl MergeWeightConfigs(weightconfig_t *a, weightconfig_t *b)
 {
   int i;
 
@@ -807,5 +804,5 @@ void __cdecl InterbreedWeightConfigs(weightconfig_t *a, weightconfig_t *b)
     return;
   }
   for ( i = 0; i < a->numweights; ++i )
-    InterbreedFuzzySeperator_r(a->weights[i].firstseperator, b->weights[i].firstseperator);
+    MergeFuzzySeperator_r(a->weights[i].firstseperator, b->weights[i].firstseperator);
 }

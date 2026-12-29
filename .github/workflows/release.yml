@@ -314,7 +314,7 @@ jobs:
           - `AAS_UpdateAreaRoutingCache` read one entry past its travel-time table
             for an area with no reachabilities of its own, crashing on maps that have
             such an area. The start area now adds zero travel time, as in Quake III. <!-- fix: route-start-areatraveltimes -->
-          - `BotUpdateEntityItems` re-linked a level item using a stale index, so a bot
+          - `UpdateEntityItems` re-linked a level item using a stale index, so a bot
             navigated to an item using some other item's bounding box. <!-- fix: bot-item-stale-iteminfo -->
           - `PS_ReadNumber` applied its `l`/`u` numeric-suffix guard asymmetrically, a
             C operator-precedence slip in the original. <!-- fix: script-lu-suffix-guard -->

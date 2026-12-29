@@ -1,11 +1,10 @@
 /*
  * be_ai_goal.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1002ED20..0x10030A20.
+ * from the Windows gladiator.dll.  DLL extent 0x1002ED20..0x10030A3D.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -96,10 +95,10 @@ itemconfig_t * LoadItemConfig(char *filename)
   cfg->items    = (iteminfo_t *)(cfg + 1);
   cfg->numitems = 0;
   /* Same shape as the sibling LoadWeaponConfig: a plain top-tested
-   * `while (PC_ReadTokenHandle(...))`, every error path written out INLINE with no
+   * `while (PC_ReadToken(...))`, every error path written out INLINE with no
    * shared label, and the unknown-definition case as the trailing `else`.  An
    * `if(read){ do{…}while(read); }` form makes MSVC6 peel the strcmp. */
-  while ( PC_ReadTokenHandle(src, ArgList) )
+  while ( PC_ReadToken(src, ArgList) )
   {
     if ( !strcmp(ArgList, "iteminfo") )
     {
@@ -239,7 +238,7 @@ levelitem_t *__cdecl RemoveLevelItemFromList(levelitem_t *li)
 
 // gladiator.dll: 1002F360..1002F5E6
 // gladi386.so:   0003E62C..0003E96E
-void BotInitLevelItems()
+void InitLevelItems()
 {
   /* ic declared last of the pointer/int scalars (reverse-declaration-order
    * rule) — real has ic at a LOWER stack offset than notspawnflags_mask. */
@@ -335,7 +334,7 @@ done:
 
 // gladiator.dll: 1002F6A0..1002F6DA
 // gladi386.so:   0003E970..0003E9CF
-char *__cdecl BotGoalName(int number)
+char *__cdecl GoalName(int number)
 {
   levelitem_t *v1;
 
@@ -367,7 +366,7 @@ void __cdecl BotDumpAvoidGoals(bot_goalstate_t *goalstate)
   {
     if ( goalstate->avoidgoaltimes[i] >= AAS_Time() )
     {
-      Log_Write("avoid goal %s, number %d for %f seconds", BotGoalName(goalstate->avoidgoals[i]),
+      Log_Write("avoid goal %s, number %d for %f seconds", GoalName(goalstate->avoidgoals[i]),
                 goalstate->avoidgoals[i], goalstate->avoidgoaltimes[i] - AAS_Time());
     }
   }
@@ -375,7 +374,7 @@ void __cdecl BotDumpAvoidGoals(bot_goalstate_t *goalstate)
 
 // gladiator.dll: 1002F7B0..1002F7F9
 // gladi386.so:   0003EB48..0003EC11
-void __cdecl BotAddToAvoidGoals(bot_goalstate_t *gs, int number, float avoidtime)
+void __cdecl AddToAvoidGoals(bot_goalstate_t *gs, int number, float avoidtime)
 {
   int v3; // esi
 
@@ -392,7 +391,7 @@ void __cdecl BotAddToAvoidGoals(bot_goalstate_t *gs, int number, float avoidtime
 
 // gladiator.dll: 1002F820..1002F86F
 // gladi386.so:   0003EC14..0003ECF7
-float __cdecl BotAvoidGoalTime(bot_goalstate_t *goalstate, int number)
+float __cdecl AvoidGoalTime(bot_goalstate_t *goalstate, int number)
 {
   int i;
 
@@ -408,7 +407,7 @@ float __cdecl BotAvoidGoalTime(bot_goalstate_t *goalstate, int number)
 
 // gladiator.dll: 1002F890..1002F9C5
 // gladi386.so:   0003ECF8..0003EE40
-int __cdecl BotGetLevelItemGoal(int index, char *name, bot_goal_t *goal)
+int __cdecl GetLevelItemGoal(int index, char *name, bot_goal_t *goal)
 {
   levelitem_t *li;
 
@@ -416,7 +415,7 @@ int __cdecl BotGetLevelItemGoal(int index, char *name, bot_goal_t *goal)
     return -1;
   for ( li = levelitems; li; li = li->next )
   {
-    if ( li->number > index && !_strcmpi(name, itemconfig->items[li->iteminfo].name) )
+    if ( li->number > index && !strcmpi(name, itemconfig->items[li->iteminfo].name) )
     {
       goal->areanum   = li->areanum;
       VectorCopy(li->goalorigin, goal->origin);
@@ -432,7 +431,7 @@ int __cdecl BotGetLevelItemGoal(int index, char *name, bot_goal_t *goal)
 
 // gladiator.dll: 1002FA20..1002FC9F
 // gladi386.so:   0003EE40..0003F195
-void BotUpdateEntityItems(void)
+void UpdateEntityItems(void)
 {
   int ent, i, modelindex;
   vec3_t dir;
@@ -455,7 +454,7 @@ void BotUpdateEntityItems(void)
   ic = itemconfig;
   if ( !itemconfig )
     return;
-  for ( ent = AAS_NextBSPEntity(0); ent; ent = AAS_NextBSPEntity(ent) )
+  for ( ent = AAS_NextEntity(0); ent; ent = AAS_NextEntity(ent) )
   {
     modelindex = AAS_EntityModelindex(ent);
     if ( !modelindex )
@@ -530,7 +529,7 @@ void __cdecl BotDumpGoalStack(bot_goalstate_t *goalstate)
 
   for ( i = 1; i <= goalstate->goalstacktop; i++ )
   {
-    Log_Write("%d: %s", i, BotGoalName(goalstate->goalstack[i].number));
+    Log_Write("%d: %s", i, GoalName(goalstate->goalstack[i].number));
   }
 }
 
@@ -640,7 +639,7 @@ int __cdecl BotChooseLTGItem(bot_goalstate_t *goalstate, vec3_t origin, char *in
   memset(&goal, 0, sizeof(goal));
   for ( li = levelitems; li; li = li->next )
   {
-    if ( BotAvoidGoalTime(goalstate, li->number) <= 0.0f )
+    if ( AvoidGoalTime(goalstate, li->number) <= 0.0f )
     {
       v9 = li->areanum;
       if ( v9 )
@@ -702,7 +701,7 @@ int __cdecl BotChooseLTGItem(bot_goalstate_t *goalstate, vec3_t origin, char *in
   avoidtime = ic->items[bestitem->iteminfo].respawntime;
   if ( avoidtime == 0.0f )
     avoidtime = 30.0f;
-  BotAddToAvoidGoals(goalstate, bestitem->number, avoidtime);
+  AddToAvoidGoals(goalstate, bestitem->number, avoidtime);
   BotPushGoal(goalstate, &goal);
   return 1;
 }
@@ -765,7 +764,7 @@ int __cdecl BotChooseNBGItem(bot_goalstate_t *goalstate, vec3_t origin, char *in
   memset(&goal, 0, sizeof(goal));
   for ( li = levelitems; li; li = li->next )
   {
-          if ( BotAvoidGoalTime(goalstate, li->number) <= 0.0f )
+          if ( AvoidGoalTime(goalstate, li->number) <= 0.0f )
           {
             v11 = li->areanum;
             if ( v11 )
@@ -821,7 +820,7 @@ int __cdecl BotChooseNBGItem(bot_goalstate_t *goalstate, vec3_t origin, char *in
   avoidtime = ic->items[bestitem->iteminfo].respawntime;
   if ( avoidtime == 0.0f )
     avoidtime = 30.0f;
-  BotAddToAvoidGoals(goalstate, bestitem->number, avoidtime);
+  AddToAvoidGoals(goalstate, bestitem->number, avoidtime);
   BotPushGoal(goalstate, &goal);
   return 1;
 }
@@ -928,7 +927,7 @@ int __cdecl BotLoadItemWeights(bot_goalstate_t *goalstate, char *filename)
 void __cdecl BotFreeItemWeights(bot_goalstate_t *goalstate)
 {
   if ( BotGoalHandleP0(goalstate) )
-    FreeWeightConfig2((weightconfig_t *)BotGoalHandleP0(goalstate));
+    FreeWeightConfig((weightconfig_t *)BotGoalHandleP0(goalstate));
   if ( BotGoalHandleP1(goalstate) )
     FreeMemory(BotGoalHandleP1(goalstate));
 }

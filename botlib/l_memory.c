@@ -1,11 +1,10 @@
 /*
  * l_memory.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10038F10..0x100391FF.
+ * from the Windows gladiator.dll.  DLL extent 0x10038F10..0x100391E9.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -104,10 +103,10 @@ memoryblock_t *BlockFromPointer(void *ptr, const char *str)
 
 // gladiator.dll: 100390B0..100390F7
 // gladi386.so:   0004ABD0..0004AC82
-/* Void in Q3; the apparent `int` return is just the `totalmemorysize - block->size` the
- * epilogue leaves in eax.  The `int` signature is kept so the ~25
- * `return FreeMemory(x);` call sites still compile. */
-int __cdecl FreeMemory(void *ptr)
+/* Void, as in Q3; the apparent `int` return is just the `totalmemorysize - block->size`
+ * the epilogue leaves in eax.  gladi386.so proves it: BotLoadReplyChat keeps a pointer in
+ * eax, saved around the inlined calls, and gcc cannot do that for an `int` callee. */
+void __cdecl FreeMemory(void *ptr)
 {
   memoryblock_t *block = BlockFromPointer(ptr, "FreeMemory");
   if ( block )

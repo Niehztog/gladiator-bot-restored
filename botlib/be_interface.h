@@ -14,7 +14,7 @@ typedef struct scriptcrc_s {
 
 /* botimport / botstate / bot_exports and the libvar handle macros -- this TU defines all of them, and Q3's own be_interface.h declares the same set. */
 /* The three contiguous .data/.bss blocks that GetBotAPI (@0x10038480) and
- * Export_BotShutdownLibrary (@0x10037CF0) address as whole aggregates via
+ * BotExportShutdownLibrary (@0x10037CF0) address as whole aggregates via
  * rep movs / rep stos:
  *
  *   block 3  bot_exports @0x10063F80  20 dwords  bot_export_t (the API table)
@@ -117,12 +117,12 @@ extern filecrc_t filecrcs[];
  * only zero fill there, and the Linux .so — whose .dynsym kept every real global — has
  * no symbol at the corresponding offset either.  Do not chase a name for it. */
 /* `logfile` and the seven Log_* functions live in their own TU: botlib/l_log.c
- * (l_log.obj, DLL 0x10038BE0..0x10038F0F -- see .claude/memory/tu_partition.md). */
+ * (see .claude/memory/tu_partition.md). */
 /* `libvarlist` and the thirteen LibVar* functions live in their own TU:
- * botlib/l_libvar.c (DLL 0x10038750..0x10038BDF). */
+ * botlib/l_libvar.c. */
 extern struct scriptcrc_s *dumpcrcs;
 /* The three interface blocks are typed aggregates so that GetBotAPI's import copy and
- * Export_BotShutdownLibrary's clears compile back to the original rep movs / rep stos.
+ * BotExportShutdownLibrary's clears compile back to the original rep movs / rep stos.
  * Storage is defined here; call sites use the botimport.* / botstate.* members. */
 extern botimport_block_t botimport;
 extern botstate_block_t botlibglobals;
@@ -130,30 +130,30 @@ extern bot_export_t botexport;
 
 qboolean __cdecl BotLibSetup(const char *str);
 void BotSetupMoveAI();
-int Export_BotAddPointLight(int *origin, int ent, float radius,
+int BotExportAddPointLight(int *origin, int ent, float radius,
                              float r, float g, float b, float time, float decay);
-int Export_BotAddSound(int *origin, int ent, int channel, int soundindex,
+int BotExportAddSound(int *origin, int ent, int channel, int soundindex,
                        float volume, float attenuation, float timeofs);
-int Export_BotClientSettings(int client, void *settings);
-int Export_BotDefine(char *string);
-int Export_BotLibAI(int a1, float a2);
-int __cdecl Export_BotLibConsoleMessage(int client, int a2, char *message);
-int __cdecl Export_BotLibStartFrame(float time);
-int Export_BotLibVarSet(char *var_name, char *value);
-int Export_BotLibraryInitialized(void);
-int Export_BotLoadMap(char *mapname, int modelindexes, char **modelindex,
+int BotExportClientSettings(int client, void *settings);
+int BotExportDefine(char *string);
+int BotExportAI(int a1, float a2);
+int __cdecl BotExportConsoleMessage(int client, int a2, char *message);
+int __cdecl BotExportStartFrame(float time);
+int BotExportLibVarSet(char *var_name, char *value);
+int BotExportLibraryInitialized(void);
+int BotExportLoadMap(char *mapname, int modelindexes, char **modelindex,
                       int soundindexes, char **soundindex,
                       int imageindexes, char **imageindex);
-int Export_BotMoveClient(int oldclnum, int newclnum);
-int Export_BotSettings(int client, void *settings);
-int Export_BotSetupClient(int client, void *settings);
-int Export_BotSetupLibrary(void);
-int Export_BotShutdownClient(int client);
-int Export_BotShutdownLibrary(void);
-int Export_BotUpdateClient(int client, void *buc);
-int Export_BotUpdateEntity(int ent, void *bue);
-char *Export_BotVersion(void);
-int Export_Test(int parm0, char *parm1, float *parm2, float *parm3);
+int BotExportMoveClient(int oldclnum, int newclnum);
+int BotExportSettings(int client, void *settings);
+int BotExportSetupClient(int client, void *settings);
+int BotExportSetupLibrary(void);
+int BotExportShutdownClient(int client);
+int BotExportShutdownLibrary(void);
+int BotExportUpdateClient(int client, void *buc);
+int BotExportUpdateEntity(int ent, void *bue);
+char *BotExportVersion(void);
+int BotExportTest(int parm0, char *parm1, float *parm2, float *parm3);
 bot_export_t *GetBotAPI(bot_import_t *import);
 int Sys_MilliSeconds();
 qboolean __cdecl ValidClientNumber(int num, const char *str);
@@ -161,7 +161,7 @@ qboolean __cdecl ValidEntityNumber(int num, const char *str);
 void __cdecl sub_100376B0(char *String1, unsigned __int16);
 int __cdecl sub_100377E0(char *String1, unsigned __int16);
 int __cdecl sub_10037820(char *name, const unsigned char *buf, int len);
-int __cdecl sub_10037850(char *String1, const unsigned char *, int);
-void __cdecl sub_10037880(void);
+int __cdecl CheckFileCRC(char *String1, const unsigned char *, int);
+void __cdecl DumpFileCRCs(void);
 
 #endif /* BOTLIB_BE_INTERFACE_H */

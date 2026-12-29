@@ -1,11 +1,10 @@
 /*
  * be_ai_char.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10029E10..0x1002A810.
+ * from the Windows gladiator.dll.  DLL extent 0x10029E10..0x1002A854.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -88,7 +87,7 @@ bot_character_t *__cdecl BotLoadCharacter(char *charfile, const char *a2)
     stringbytes = 0;
     numchars = 0;
     foundcharacter = 0;
-    while ( PC_ReadTokenHandle(source, token.string) )
+    while ( PC_ReadToken(source, token.string) )
     {
       if ( !strcmp(token.string, "character") )
       {
@@ -225,7 +224,7 @@ bot_character_t *__cdecl BotLoadCharacter(char *charfile, const char *a2)
 
 // gladiator.dll: 1002A590..1002A59C
 // gladi386.so:   00038B30..00038B4C
-void __cdecl sub_1002A590(bot_character_t *a1)
+void __cdecl BotFreeCharacter(bot_character_t *a1)
 {
   FreeMemory(a1);
 }

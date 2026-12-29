@@ -6,17 +6,17 @@
 /* Declarations for what this TU defines — last, so the types above are in scope. */
 
 void __cdecl EvolveFuzzySeperator_r(fuzzyseperator_t *fs);
-void __cdecl EvolveWeightConfig(int *config);
+void __cdecl EvolveWeightConfig(weightconfig_t *config);
 int __cdecl FindFuzzyWeight(weightconfig_t *wc, const char *name);
 void __cdecl FreeFuzzySeperators_r(fuzzyseperator_t *fs);
-void              __cdecl FreeWeightConfig2(weightconfig_t *config);
+void              __cdecl FreeWeightConfig(weightconfig_t *config);
 float __cdecl FuzzyWeight(int *facts, weight_t *w);
 float __cdecl FuzzyWeightUndecided(int *facts, weight_t *w);
 float __cdecl FuzzyWeightUndecided_r(int *inventory, fuzzyseperator_t *fs);
 float __cdecl FuzzyWeight_r(int *inventory, fuzzyseperator_t *fs);
-void __cdecl InterbreedFuzzySeperator_r(fuzzyseperator_t *fs1, fuzzyseperator_t *fs2);
+void __cdecl MergeFuzzySeperator_r(fuzzyseperator_t *fs1, fuzzyseperator_t *fs2);
 void __cdecl ScaleWeight(weightconfig_t *config, char *name, float scale);
-void __cdecl InterbreedWeightConfigs(weightconfig_t *a, weightconfig_t *b);
+void __cdecl MergeWeightConfigs(weightconfig_t *a, weightconfig_t *b);
 fuzzyseperator_t *__cdecl ReadFuzzySeperators_r(source_t *source);
 int __cdecl ReadFuzzyWeight(source_t *source, fuzzyseperator_t *fs);
 int __cdecl ReadValue(source_t *source, float *value);

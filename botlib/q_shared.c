@@ -349,13 +349,9 @@ BoxOnPlaneSide
 Returns 1, 2, or 1 + 2
 ==================
 */
-/* [reconstruction] The assert() calls below embed __LINE__; the disassembly
- * of the closed-source gladi386.so Linux port (no source survives for this
- * file's Linux build -- see CLAUDE.md's box86 oracle section) proves both
- * values are exactly 7 lines higher than this verbatim copy of the Windows
- * game.dll source (gladq2_src/q_shared.c) produces on its own. Padding with
- * blank lines below restores the byte-exact __LINE__ values; the actual
- * lost Linux-specific content these lines represent is unknown. */
+/* The two assert()s below embed __LINE__, and gladi386.so has 389 and 399 there: 7 lines
+ * more than gladq2_src's q_shared.c gives.  The `#line` right above the first one pins
+ * both.  Never insert or remove a line between the two. */
 #if !id386 || defined __linux__ 
 // gladiator.dll: absent
 // gladi386.so:   00054E28..00055066
@@ -1516,60 +1512,3 @@ void Info_SetValueForKey (char *s, char *key, char *value)
 }
 
 //====================================================================
-
-
-#ifdef BOTLIB
-/* ------------------------------------------------------------------------
- * Gladiator botlib additions.  ADDITIVE ONLY: nothing above this line is
- * touched, so the game build (which never defines BOTLIB) sees exactly the
- * preserved q_shared.c it always has.
- *
- * These objects live in q_shared.obj in the shipped gladiator.dll -- the DLL's
- * own code proves it: the six floats below are referenced ONLY from within
- * q_shared's .text range (0x100426B0..), and the in-place vector negate the
- * botlib calls through thunk 0x1000147E (0x10043540) plus Com_Printf
- * (0x10042410) sit inside it.  They were parked in botlib.c only because this
- * file was previously off-limits to any edit at all.
- *
- * The 58 preserved functions above now carry the same `// gladiator.dll:` /
- * `// gladi386.so:` docblocks as the reconstructed TUs.  Their addresses are
- * content-proven, not guessed — every function of the MSVC6 oracle build was
- * masked-content compared against every pad-delimited slot of q_shared.obj's
- * extent 0x10042410..0x10044244, and all 58 matched uniquely in monotone source
- * order (see [[q_shared_rules]]).
- *
- * ONE HAZARD when editing anything above: the `assert()`s in BoxOnPlaneSide
- * embed `__LINE__`, and gladi386.so's constants are 389 and 399.  A `#line`
- * directive immediately above the first assert now pins both, so comment lines
- * may be added earlier in the file without moving them — but do not insert or
- * remove lines BETWEEN the two asserts, and keep that `#line` adjacent to the
- * first one.  Before the pin existed, adding docblocks here silently broke that
- * function's byte-exact ELF MATCH.
- * ------------------------------------------------------------------------ */
-
-/* FPU scratch/constants in q_shared's .data and .bss, each referenced only
- * from q_shared's own code in the DLL (6, 6, 6 / 6, 5, 6 references
- * respectively) -- and by nothing at all in this reconstruction yet.
- *
- * WINDOWS-GATED, because gladi386.so has no room for them: its `.data` carries
- * 2 bytes of unnamed space in the whole image and its `.bss` statics account
- * for their own extent, so these seven cannot be present there as globals OR
- * as statics.  They are DLL-only evidence, kept so the address attribution is
- * not lost; drop the gate for any that a Linux code site is later found to
- * use.  (dataaudit.py's EXPORTED-but-not-in-real check, 2026-08-17.) */
-#ifdef _WIN32
-float flt_10062984 = 0.0;   /* 0x10062984 */
-float flt_10062988 = 0.0;   /* 0x10062988 */
-float flt_1006298C = 0.0;   /* 0x1006298C */
-float flt_1006319C;         /* 0x1006319C */
-float flt_100631A0;         /* 0x100631A0 */
-float flt_100631A8;         /* 0x100631A8 */
-int   dword_10063388;       /* 0x10063388 */
-#endif
-
-/* (A 1-arg `VectorNegate` used to sit here.  Neither original has one: the in-place
- * negate at 0x10043540 is VectorInverse above -- see [[q_shared_rules]].  It had no
- * caller left, and in the Linux build it was the one .dynsym entry gladi386.so does
- * not have.) */
-
-#endif /* BOTLIB */

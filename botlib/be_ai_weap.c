@@ -1,11 +1,10 @@
 /*
  * be_ai_weap.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10034BB0..0x100356D0.
+ * from the Windows gladiator.dll.  DLL extent 0x10034BB0..0x100356ED.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -136,7 +135,7 @@ weaponconfig_t * LoadWeaponConfig(char *filename)
   wc->numweapons      = 0;
   wc->numprojectiles  = 0;
   //parse the source file
-  while ( PC_ReadTokenHandle(source, token.string) )
+  while ( PC_ReadToken(source, token.string) )
   {
     if ( !strcmp(token.string, "weaponinfo") )
     {
@@ -242,7 +241,7 @@ _DWORD *__cdecl WeaponWeightIndex(weightconfig_t *wwc, weaponconfig_t *wc)
 void __cdecl BotFreeWeaponWeights(bot_weaponstate_t *weaponstate)
 {
   if ( weaponstate->weightconfig )
-    FreeWeightConfig2(weaponstate->weightconfig);
+    FreeWeightConfig(weaponstate->weightconfig);
   if ( weaponstate->itemweights )
     FreeMemory(weaponstate->itemweights);
 }
@@ -261,14 +260,14 @@ int __cdecl BotLoadWeaponWeights(bot_weaponstate_t *weaponstate, const char *fil
   if ( !weaponconfig )
     return BLERR_CANNOTLOADWEAPONCONFIG;
   weaponstate->itemweights = WeaponWeightIndex(weaponstate->weightconfig, weaponconfig);
-  return 0;
+  return BLERR_NOERROR;
 }
 
 // gladiator.dll: 100353C0..1003540E
 // gladi386.so:   000461E0..0004625A
 /* Case-insensitive lookup of a weapon by model name, returning its `number`, or -1 if
- * the config is unloaded, empty or has no match.  Sibling of sub_10035430.  DEAD. */
-int __cdecl sub_100353C0(const char *modelname)
+ * the config is unloaded, empty or has no match.  Sibling of BotWeaponNameFromModel.  DEAD. */
+int __cdecl BotWeaponNumFromModel(const char *modelname)
 {
   weaponconfig_t *cfg;
   weaponinfo_t   *w;
@@ -288,25 +287,24 @@ int __cdecl sub_100353C0(const char *modelname)
 
 // gladiator.dll: 10035430..10035481
 // gladi386.so:   0004625C..000462DB
-/* As sub_100353C0, but returns the weapon's name, or "unknown weapon" on a
+/* As BotWeaponNumFromModel, but returns the weapon's name, or "unknown weapon" on a
  * miss.  DEAD in Gladiator. */
-const char *__cdecl sub_10035430(const char *modelname)
+const char *__cdecl BotWeaponNameFromModel(const char *modelname)
 {
-  static const char default_name[] = "unknown weapon"; /* @0x1005E3FC */
   weaponconfig_t *cfg;
   weaponinfo_t   *w;
   int             i;
 
   cfg = weaponconfig;
   if ( !cfg )
-    return default_name;
+    return "unknown weapon";
   for ( i = 0; i < cfg->numweapons; i++ )
   {
     w = &cfg->weaponinfo[i];
     if ( !Q_stricmp(w->model, (char *)modelname) )
       return w->name;
   }
-  return default_name;
+  return "unknown weapon";
 }
 
 // gladiator.dll: 100354B0..100354E1
@@ -388,7 +386,7 @@ void __cdecl BotResetWeaponState(bot_weaponstate_t *weaponstate)
   int *itemweights; // ebx
 
 #if defined(__x86_64__) || defined(__aarch64__)
-  /* 64-bit only: the side-band slot is NULL until BotSetupClient allocates it. */
+  /* 64-bit only: the side-band slot is NULL until BotAI_SetupClient allocates it. */
   if ( !weaponstate ) return;
 #endif
   weightconfig = weaponstate->weightconfig;

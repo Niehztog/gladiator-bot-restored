@@ -1,11 +1,10 @@
 /*
  * be_interface.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x100376B0..0x10038480.
+ * from the Windows gladiator.dll.  DLL extent 0x100376B0..0x10038562.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -163,14 +162,14 @@ void __cdecl sub_100376B0(char *String1, unsigned __int16 a2)
   /* The sorted insert does its link-and-return INSIDE the second walk, and the
    * append-at-end after it -- gladi386.so's layout (the `prev = cur` step sits
    * behind the insert block); IDA's goto web matched the DLL only.  Same shape
-   * as be_aas_sound.c's sub_1001CC50. */
+   * as be_aas_sound.c's AAS_AddSoundToList. */
   scriptcrc_t *v2; // esi
   scriptcrc_t *v6; // edi (prev)
   scriptcrc_t *v4; // ebx (new record)
 
   for ( v2 = dumpcrcs; v2; v2 = v2->next )
   {
-    if ( !_strcmpi(String1, v2->name) )
+    if ( !strcmpi(String1, v2->name) )
       break;
   }
   if ( v2 )
@@ -181,7 +180,7 @@ void __cdecl sub_100376B0(char *String1, unsigned __int16 a2)
   v6 = NULL;
   for ( v2 = dumpcrcs; v2; v2 = v2->next )
   {
-    if ( _strcmpi(v4->name, v2->name) < 0 )
+    if ( strcmpi(v4->name, v2->name) < 0 )
     {
       v4->next = v2;
       if ( v6 )
@@ -227,7 +226,7 @@ int __cdecl sub_100377E0(char *String1, unsigned __int16 a2)
 // gladiator.dll: 10037820..1003783E
 // gladi386.so:   00048B74..00048BA7
 /* CRC-hash the buffer and register the (name, crc) pair — byte-identical to
- * sub_10037850 below; /INCREMENTAL kept two compiled copies of the same source
+ * CheckFileCRC below; /INCREMENTAL kept two compiled copies of the same source
  * function. */
 int __cdecl sub_10037820(char *name, const unsigned char *buf, int len)
 {
@@ -239,7 +238,7 @@ int __cdecl sub_10037820(char *name, const unsigned char *buf, int len)
 
 // gladiator.dll: 10037850..1003786E
 // gladi386.so:   00048BA8..00048BDB
-int __cdecl sub_10037850(char *String1, const unsigned char *a2, int a3)
+int __cdecl CheckFileCRC(char *String1, const unsigned char *a2, int a3)
 {
   unsigned short v3; // ax
 
@@ -253,7 +252,7 @@ int __cdecl sub_10037850(char *String1, const unsigned char *a2, int a3)
 // initializer line:  \t{0x%04X, 1}, //name
 // Format string at 0x1005E9EC, next-pointer at scriptcrc_t offset +0x94.  A dev tool
 // for dumping the known-CRC table into a config; dead in the shipped DLL.
-void __cdecl sub_10037880(void)
+void __cdecl DumpFileCRCs(void)
 {
   scriptcrc_t *p;
 
@@ -273,7 +272,7 @@ int Sys_MilliSeconds()
 /* Q3's form, and the two are NOT interchangeable: the guarded-Print shape puts the
  * Print in the fall-through and the `return 1` epilogue at the cold end, which is what
  * gladi386.so has.  The inverted `if (ok) return 1;` spelling swaps the two and, once
- * inlined, folds the 0/1 the seven Export_* callers test. */
+ * inlined, folds the 0/1 the seven BotExport* callers test. */
 qboolean __cdecl ValidClientNumber(int num, const char *str)
 {
   if ( num < 0 || num > botlibglobals.num_clients )
@@ -311,13 +310,15 @@ qboolean __cdecl BotLibSetup(const char *str)
 /* ---- SLOT 0 — BotVersion ------------------------------------------------ */
 // gladiator.dll: 100379E0..100379E6
 // gladi386.so:   00048D28..00048D3D
-char *Export_BotVersion(void)
+char *BotExportVersion(void)
 {
     return "BotLib v0.96";
 }
 
 // gladiator.dll: 10037A00..10037B47
 // gladi386.so:   00048D40..00048F33
+/* The name is Q3's.  The jump table of gladiator.dll shows that it was another one here
+ * (asm_matching/msvc6/linknames.h). */
 void BotSetupMoveAI()
 {
   libvar_sv_friction = LibVar("sv_friction", (char *)"6");
@@ -341,20 +342,20 @@ void BotSetupMoveAI()
 /* ---- SLOT 1 — BotSetupLibrary (0x10037BB0) ------------------------------ */
 // gladiator.dll: 10037BB0..10037CA6
 // gladi386.so:   00048F34..00049066
-int Export_BotSetupLibrary(void)
+int BotExportSetupLibrary(void)
 {
     /* A local named `errno` (Q3: `errnum`): a CRT call per use in the DLL, a register
-     * in the .so -- see BotSetupLibrary in be_ai2_main.c and botlib_port.h. */
+     * in the .so -- see BotAI_Setup in be_ai2_main.c and botlib_port.h. */
     int errno;
 
     if (botlibglobals.setup) {
-        botimport.Print(3, "bot library already setup\n");
-        return 2;
+        botimport.Print(PRT_ERROR, "bot library already setup\n");
+        return BLERR_LIBRARYALREADYSETUP;
     }
 
     Log_Open("botlib.log");
-    botimport.Print(1, "------- BotLib Initialization -------\n");
-    botimport.Print(1, "BotLib v0.96\n");
+    botimport.Print(PRT_MESSAGE, "------- BotLib Initialization -------\n");
+    botimport.Print(PRT_MESSAGE, "BotLib v0.96\n");
 
     Swap_Init();
     botlibglobals.setup = 1;
@@ -365,28 +366,28 @@ int Export_BotSetupLibrary(void)
     BotSetupMoveAI();
 
     errno = AAS_Setup(botlibglobals.num_entities, botlibglobals.num_clients);
-    if (errno) return errno;
+    if (errno != BLERR_NOERROR) return errno;
 
-    errno = BotSetupLibrary();
-    if (errno) return errno;
+    errno = BotAI_Setup();
+    if (errno != BLERR_NOERROR) return errno;
 
     EA_Setup();
 
-    botimport.Print(1, "-------------------------------------\n");
-    return 0;
+    botimport.Print(PRT_MESSAGE, "-------------------------------------\n");
+    return BLERR_NOERROR;
 }
 
 /* ---- SLOT 2 — BotShutdownLibrary (0x10037CF0) --------------------------- */
 // gladiator.dll: 10037CF0..10037D56
 // gladi386.so:   00049068..000490FC
-int Export_BotShutdownLibrary(void)
+int BotExportShutdownLibrary(void)
 {
     if (!botlibglobals.setup) {
-        botimport.Print(3, "bot library already shutdown\n");
-        return 1;
+        botimport.Print(PRT_ERROR, "bot library already shutdown\n");
+        return BLERR_LIBRARYNOTSETUP;
     }
 
-    BotShutdownLibrary();
+    BotAI_Shutdown();
     AAS_Shutdown();
     EA_Shutdown();
     Log_Shutdown();
@@ -400,13 +401,13 @@ int Export_BotShutdownLibrary(void)
     memset(&botexport, 0, sizeof(botexport));  /* block 3 @0x10063F80, 20 dwords */
     botlibglobals.setup = 0;
 
-    return 0;
+    return BLERR_NOERROR;
 }
 
 /* ---- SLOT 3 — BotLibraryInitialized (0x10037D80); tail-jmp AAS_Initialized */
 // gladiator.dll: 10037D80..10037D85
 // gladi386.so:   000490FC..00049110
-int Export_BotLibraryInitialized(void)
+int BotExportLibraryInitialized(void)
 {
     return AAS_Initialized();
 }
@@ -415,118 +416,111 @@ int Export_BotLibraryInitialized(void)
  * original has no null-check. --------------------------------------------- */
 // gladiator.dll: 10037DA0..10037DB5
 // gladi386.so:   00049110..00049133
-int Export_BotLibVarSet(char *var_name, char *value)
+int BotExportLibVarSet(char *var_name, char *value)
 {
     LibVarSet(var_name, value);
-    return 0;
+    return BLERR_NOERROR;
 }
 
 /* ---- SLOT 5 — BotDefine (0x10037DD0) ----------------------------------- */
 // gladiator.dll: 10037DD0..10037DF7
 // gladi386.so:   00049134..00049170
-int Export_BotDefine(char *string)
+int BotExportDefine(char *string)
 {
     if (!PC_AddGlobalDefine(string))
-        botimport.Print(3, "couldn't add define %s\n", string);
-    return 0;
+        botimport.Print(PRT_ERROR, "couldn't add define %s\n", string);
+    return BLERR_NOERROR;
 }
 
 /* ---- SLOT 6 — BotLoadMap (0x10037E10).  A NULL mapname is the unload
  * path. ------------------------------------------------------------------- */
 // gladiator.dll: 10037E10..10037EC3
 // gladi386.so:   00049170..00049255
-int Export_BotLoadMap(char *mapname, int modelindexes, char **modelindex,
+int BotExportLoadMap(char *mapname, int modelindexes, char **modelindex,
                      int soundindexes, char **soundindex,
                      int imageindexes, char **imageindex)
 {
-    int errno;  /* see Export_BotSetupLibrary */
+    int errno;  /* see BotExportSetupLibrary */
 
-    if (!BotLibSetup("BotLoadMap")) return 1;
+    if (!BotLibSetup("BotLoadMap")) return BLERR_LIBRARYNOTSETUP;
 
     if (!mapname) {
-        return AAS_LoadMap(0, modelindexes, modelindex,
+        return sub_1000ECD0(0, modelindexes, modelindex,
                           soundindexes, soundindex,
                           imageindexes, imageindex);
     }
 
-    botimport.Print(1, "------------ Map Loading ------------\n");
+    botimport.Print(PRT_MESSAGE, "------------ Map Loading ------------\n");
 
-    errno = AAS_LoadMap(mapname, modelindexes, modelindex,
+    errno = sub_1000ECD0(mapname, modelindexes, modelindex,
                        soundindexes, soundindex,
                        imageindexes, imageindex);
-    if (errno) return errno;
+    if (errno != BLERR_NOERROR) return errno;
 
     sub_10029C10();
-    botimport.Print(1, "-------------------------------------\n");
-    return 0;
+    botimport.Print(PRT_MESSAGE, "-------------------------------------\n");
+    return BLERR_NOERROR;
 }
 
 /* ---- SLOT 7 — BotSetupClient (0x10037F00) ------------------------------ */
 // gladiator.dll: 10037F00..10037F47
 // gladi386.so:   00049258..0004930D
-int Export_BotSetupClient(int client, void *settings)
+int BotExportSetupClient(int client, void *settings)
 {
-    int r;
     if (!BotLibSetup("BotSetupClient")) return 0;
     if (!ValidClientNumber(client, "BotSetupClient")) return 0;
     sub_100085F0();
-    r = BotSetupClient(client, settings);
-    if (!r) goto fail;
-    return 1;
-fail:
+    if (BotAI_SetupClient(client, settings)) return 1;
     return 0;
 }
 
 /* ---- SLOT 8 — BotShutdownClient (0x10037F70) --------------------------- */
 // gladiator.dll: 10037F70..10037FB1
 // gladi386.so:   00049310..000493C0
-int Export_BotShutdownClient(int client)
+int BotExportShutdownClient(int client)
 {
-    if (!BotLibSetup("BotShutdownClient")) return 1;
-    if (!ValidClientNumber(client, "BotShutdownClient")) return 3;
-    return BotShutdownClient(client);
+    if (!BotLibSetup("BotShutdownClient")) return BLERR_LIBRARYNOTSETUP;
+    if (!ValidClientNumber(client, "BotShutdownClient")) return BLERR_INVALIDCLIENTNUMBER;
+    return BotAI_ShutdownClient(client);
 }
 
 /* ---- SLOT 9 — BotMoveClient (0x10037FE0) ------------------------------- */
 // gladiator.dll: 10037FE0..10038044
 // gladi386.so:   000493C0..000494C5
-int Export_BotMoveClient(int oldclnum, int newclnum)
+int BotExportMoveClient(int oldclnum, int newclnum)
 {
-    if (!BotLibSetup("BotMoveClient")) return 1;
-    if (!ValidClientNumber(oldclnum, "BotMoveClient, parm0")) return 3;
-    if (!ValidClientNumber(newclnum, "BotMoveClient, parm1")) return 3;
-    return BotMoveClient(oldclnum, newclnum);
+    if (!BotLibSetup("BotMoveClient")) return BLERR_LIBRARYNOTSETUP;
+    if (!ValidClientNumber(oldclnum, "BotMoveClient, parm0")) return BLERR_INVALIDCLIENTNUMBER;
+    if (!ValidClientNumber(newclnum, "BotMoveClient, parm1")) return BLERR_INVALIDCLIENTNUMBER;
+    return BotAI_MoveClient(oldclnum, newclnum);
 }
 
 /* ---- SLOT 10 — BotClientSettings (0x10038070); body at 0x10029920 ------ */
 // gladiator.dll: 10038070..100380B6
 // gladi386.so:   000494C8..0004957D
-int Export_BotClientSettings(int client, void *settings)
+int BotExportClientSettings(int client, void *settings)
 {
-    if (!BotLibSetup("BotClientSettings")) return 1;
-    if (!ValidClientNumber(client, "BotClientSettings")) return 3;
-    return BotClientSettings(client, settings);
+    if (!BotLibSetup("BotClientSettings")) return BLERR_LIBRARYNOTSETUP;
+    if (!ValidClientNumber(client, "BotClientSettings")) return BLERR_INVALIDCLIENTNUMBER;
+    return BotAI_ClientSettings(client, settings);
 }
 
 /* ---- SLOT 11 — BotSettings (0x100380E0); body at 0x100299D0 ------------ */
 // gladiator.dll: 100380E0..10038126
 // gladi386.so:   00049580..00049635
-int Export_BotSettings(int client, void *settings)
+int BotExportSettings(int client, void *settings)
 {
-    if (!BotLibSetup("BotSettings")) return 1;
-    if (!ValidClientNumber(client, "BotSettings")) return 3;
-    return BotSettings(client, settings);
+    if (!BotLibSetup("BotSettings")) return BLERR_LIBRARYNOTSETUP;
+    if (!ValidClientNumber(client, "BotSettings")) return BLERR_INVALIDCLIENTNUMBER;
+    return BotAI_Settings(client, settings);
 }
-
-/* Slots 12, 17 and 18 live in botlib.c (0x10038150 / 0x10038380 /
- * 0x100383F0). */
 
 // gladiator.dll: 10038150..1003817C
 // gladi386.so:   00049638..0004969F
-int __cdecl Export_BotLibStartFrame(float time)
+int __cdecl BotExportStartFrame(float time)
 {
   if ( !BotLibSetup("BotStartFrame") )
-    return 1;
+    return BLERR_LIBRARYNOTSETUP;
   botlibglobals.time = time;
   return AAS_StartFrame(time);
 }
@@ -534,34 +528,34 @@ int __cdecl Export_BotLibStartFrame(float time)
 /* ---- SLOT 13 — BotUpdateClient (0x10038190) ---------------------------- */
 // gladiator.dll: 10038190..100381D6
 // gladi386.so:   000496A0..00049755
-int Export_BotUpdateClient(int client, void *buc)
+int BotExportUpdateClient(int client, void *buc)
 {
-    if (!BotLibSetup("BotUpdateClient")) return 1;
-    if (!ValidClientNumber(client, "BotUpdateClient")) return 3;
-    return BotUpdateClient(client, buc);
+    if (!BotLibSetup("BotUpdateClient")) return BLERR_LIBRARYNOTSETUP;
+    if (!ValidClientNumber(client, "BotUpdateClient")) return BLERR_INVALIDCLIENTNUMBER;
+    return BotAI_UpdateClient(client, buc);
 }
 
 /* ---- SLOT 14 — BotUpdateEntity (0x10038200) ---------------------------- */
 // gladiator.dll: 10038200..10038246
 // gladi386.so:   00049758..0004980D
-int Export_BotUpdateEntity(int ent, void *bue)
+int BotExportUpdateEntity(int ent, void *bue)
 {
-    if (!BotLibSetup("BotUpdateEntity")) return 1;
-    if (!ValidEntityNumber(ent, "BotUpdateEntity")) return 4;
+    if (!BotLibSetup("BotUpdateEntity")) return BLERR_LIBRARYNOTSETUP;
+    if (!ValidEntityNumber(ent, "BotUpdateEntity")) return BLERR_INVALIDENTITYNUMBER;
     return AAS_UpdateEntity(ent, (bot_updateentity_t *)bue);
 }
 
 /* ---- SLOT 15 — BotAddSound (0x10038270).  The context string really is
- * "BotUpdateSound".  volume/attenuation/timeofs all reach sub_1001CE20 as plain
+ * "BotUpdateSound".  volume/attenuation/timeofs all reach AAS_AddSound as plain
  * floats, matching game/botlib.h's export signature verbatim. ---- */
 // gladiator.dll: 10038270..100382CF
 // gladi386.so:   00049810..000498F5
-int Export_BotAddSound(int *origin, int ent, int channel, int soundindex,
+int BotExportAddSound(int *origin, int ent, int channel, int soundindex,
                        float volume, float attenuation, float timeofs)
 {
-    if (!BotLibSetup("BotUpdateSound")) return 1;
-    if (!ValidEntityNumber(ent, "BotUpdateSound")) return 4;
-    return sub_1001CE20((intptr_t)origin, ent, channel, soundindex,
+    if (!BotLibSetup("BotUpdateSound")) return BLERR_LIBRARYNOTSETUP;
+    if (!ValidEntityNumber(ent, "BotUpdateSound")) return BLERR_INVALIDENTITYNUMBER;
+    return AAS_AddSound((intptr_t)origin, ent, channel, soundindex,
                         volume,
                         attenuation,
                         timeofs);
@@ -570,45 +564,45 @@ int Export_BotAddSound(int *origin, int ent, int channel, int soundindex,
 /* ---- SLOT 16 — BotAddPointLight (0x100382F0); floats passed as bits ---- */
 // gladiator.dll: 100382F0..10038354
 // gladi386.so:   000498F8..000499CD
-int Export_BotAddPointLight(int *origin, int ent, float radius,
+int BotExportAddPointLight(int *origin, int ent, float radius,
                             float r, float g, float b,
                             float time, float decay)
 {
-    if (!BotLibSetup("BotAddPointLight")) return 1;
-    if (!ValidEntityNumber(ent, "BotAddPointLight")) return 4;
-    /* Straight pass-through: BotAddPointLight takes floats, so the arguments are
+    if (!BotLibSetup("BotAddPointLight")) return BLERR_LIBRARYNOTSETUP;
+    if (!ValidEntityNumber(ent, "BotAddPointLight")) return BLERR_INVALIDENTITYNUMBER;
+    /* Straight pass-through: AAS_AddPointLight takes floats, so the arguments are
      * re-pushed as the dwords they already are.  A bit-punned form only works against
      * an `extern` declaring the callee as taking ints; against the real declaration it
      * makes MSVC convert each one back (fild/fstp), +6 instructions. */
-    return BotAddPointLight((vec_t *)origin, ent, radius, r, g, b, time, decay);
+    return AAS_AddPointLight((vec_t *)origin, ent, radius, r, g, b, time, decay);
 }
 
 // gladiator.dll: 10038380..100383C6
 // gladi386.so:   000499D0..00049A84
-int Export_BotLibAI(int a1, float a2)
+int BotExportAI(int a1, float a2)
 {
   if ( !BotLibSetup("BotAI") )
     return BLERR_LIBRARYNOTSETUP;
   if ( !ValidClientNumber(a1, "BotAI") )
     return BLERR_INVALIDCLIENTNUMBER;
-  return Export_BotAIFrame(a1, a2);
+  return BotAI(a1, a2);
 }
 
 // gladiator.dll: 100383F0..1003843B
 // gladi386.so:   00049A84..00049B46
-int __cdecl Export_BotLibConsoleMessage(int client, int a2, char *message)
+int __cdecl BotExportConsoleMessage(int client, int a2, char *message)
 {
   if ( !BotLibSetup("BotConsoleMessage") )
     return BLERR_LIBRARYNOTSETUP;
   if ( !ValidClientNumber(client, "BotConsoleMessage") )
     return BLERR_INVALIDCLIENTNUMBER;
-  return BotConsoleMessage(client, a2, message);
+  return BotAI_ConsoleMessage(client, a2, message);
 }
 
 /* ---- SLOT 19 — Test (0x10038460); returns 0 ---------------------------- */
 // gladiator.dll: 10038460..10038463
 // gladi386.so:   00049B48..00049B4B
-int Export_Test(int parm0, char *parm1, float *parm2, float *parm3)
+int BotExportTest(int parm0, char *parm1, float *parm2, float *parm3)
 {
     (void)parm0; (void)parm1; (void)parm2; (void)parm3;
     return 0;
@@ -627,26 +621,26 @@ bot_export_t *GetBotAPI(bot_import_t *import)
    * DllMain, where the original had it. */
   memcpy(&botimport, import, sizeof(botimport));
 
-  botexport.BotVersion           = Export_BotVersion;
-  botexport.BotSetupLibrary      = Export_BotSetupLibrary;
-  botexport.BotShutdownLibrary   = Export_BotShutdownLibrary;
-  botexport.BotLibraryInitialized = Export_BotLibraryInitialized;
-  botexport.BotLibVarSet         = Export_BotLibVarSet;
-  botexport.BotDefine            = Export_BotDefine;
-  botexport.BotLoadMap           = (void *)Export_BotLoadMap;
-  botexport.BotSetupClient       = (void *)Export_BotSetupClient;
-  botexport.BotShutdownClient    = Export_BotShutdownClient;
-  botexport.BotMoveClient        = Export_BotMoveClient;
-  botexport.BotClientSettings    = (void *)Export_BotClientSettings;
-  botexport.BotSettings          = (void *)Export_BotSettings;
-  botexport.BotStartFrame        = Export_BotLibStartFrame;
-  botexport.BotUpdateClient      = (void *)Export_BotUpdateClient;
-  botexport.BotUpdateEntity      = (void *)Export_BotUpdateEntity;
-  botexport.BotAddSound          = (void *)Export_BotAddSound;
-  botexport.BotAddPointLight     = (void *)Export_BotAddPointLight;
-  botexport.BotAI                = Export_BotLibAI;
-  botexport.BotConsoleMessage    = Export_BotLibConsoleMessage;
-  botexport.Test                 = (void *)Export_Test;
+  botexport.BotVersion           = BotExportVersion;
+  botexport.BotSetupLibrary      = BotExportSetupLibrary;
+  botexport.BotShutdownLibrary   = BotExportShutdownLibrary;
+  botexport.BotLibraryInitialized = BotExportLibraryInitialized;
+  botexport.BotLibVarSet         = BotExportLibVarSet;
+  botexport.BotDefine            = BotExportDefine;
+  botexport.BotLoadMap           = (void *)BotExportLoadMap;
+  botexport.BotSetupClient       = (void *)BotExportSetupClient;
+  botexport.BotShutdownClient    = BotExportShutdownClient;
+  botexport.BotMoveClient        = BotExportMoveClient;
+  botexport.BotClientSettings    = (void *)BotExportClientSettings;
+  botexport.BotSettings          = (void *)BotExportSettings;
+  botexport.BotStartFrame        = BotExportStartFrame;
+  botexport.BotUpdateClient      = (void *)BotExportUpdateClient;
+  botexport.BotUpdateEntity      = (void *)BotExportUpdateEntity;
+  botexport.BotAddSound          = (void *)BotExportAddSound;
+  botexport.BotAddPointLight     = (void *)BotExportAddPointLight;
+  botexport.BotAI                = BotExportAI;
+  botexport.BotConsoleMessage    = BotExportConsoleMessage;
+  botexport.Test                 = (void *)BotExportTest;
   return &botexport;
 }
 

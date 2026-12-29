@@ -1,11 +1,10 @@
 /*
  * be_aas_entity.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1000A920..0x1000BB30.
+ * from the Windows gladiator.dll.  DLL extent 0x1000A920..0x1000BB74.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -54,7 +53,7 @@ int __cdecl AAS_UpdateEntity(int entnum, bot_updateentity_t *state)
   ent->frame = state->frame;
   /* Both originals copy frame, effects and renderfx and skip skinnum, so the
    * zero-allocated entities[] never learn it.  skinnum's second byte is the weapon a
-   * player holds, and BotUpdateBattleInventory, its only reader, therefore takes
+   * player holds, and UpdateBattleInventory, its only reader, therefore takes
    * every enemy for unarmed.  Q3 copies that weapon here
    * (`ent->i.weapon = state->weapon;`).  Present in the original DLL and .so, hence
    * gated; see .claude/memory/serverfix_deviations.md. */
@@ -115,7 +114,7 @@ int __cdecl AAS_UpdateEntity(int entnum, bot_updateentity_t *state)
     ((aas_entity_t *)ent)->leaves = AAS_BSPLinkEntity(absmins, absmaxs, entnum, 0);
 #endif
   }
-  return 0;
+  return BLERR_NOERROR;
 }
 
 // gladiator.dll: 1000ABE0..1000AC71
@@ -200,7 +199,7 @@ int __cdecl AAS_EntityModelNum(int entnum)
 
 // gladiator.dll: 1000AE30..1000AE7B
 // gladi386.so:   00014410..00014495
-int __cdecl AAS_OriginOfMoverWithModelNum(int modelnum, vec3_t origin)
+int __cdecl AAS_OriginOfEntityWithModelNum(int modelnum, vec3_t origin)
 {
   int i;
   aas_entityinfo_t *ent;
@@ -339,48 +338,37 @@ int __cdecl AAS_BestReachableEntityArea(int entnum)
 
 // gladiator.dll: 1000B1F0..1000B2BE
 // gladi386.so:   000147D8..000148EB
-// FindNearestEntity-by-classnum: scan aasworld.entities[0..numentities) for the entry
-// whose 4-byte field at +0x5C equals target and whose origin is within 40 units of the
-// caller's reference point in both x and y (integer-truncated abs(dx) < 40 &&
-// abs(dy) < 40).  Of the candidates passing the gate, return the index whose 3D
-// distance to ref is smallest (initial best = 99999.0).  The best distance is dropped
-// on return.  When numentities <= 0 it short-circuits to 0 without touching arg1.
-// Stride 132 (=sizeof(aas_entity_t)); +0x10 = origin xyz, +0x5C = the classnum key.
-// Q3 be_aas_entity.c's AAS_NearestEntity: same 99999 start, modelindex match and
-// abs(dx) < 40 && abs(dy) < 40 gate, then the VectorLength minimum.
-// DEAD in Gladiator — /INCREMENTAL.
-int __cdecl AAS_NearestEntity(float *ref, int target)
+/* The nearest entity with this model within 40 units in x and in y; 0 if there is none.
+ * Q3 be_aas_entity.c's text.  DEAD in Gladiator, kept by /INCREMENTAL. */
+int __cdecl AAS_NearestEntity(vec3_t origin, int modelindex)
 {
-  int i;
-  int best_index;
-  float best_dist;
-  aas_entityinfo_t *ent;
-  vec3_t delta;
-  float d;
+  int i, bestentnum;
+  float dist, bestdist;
+  aas_entity_t *ent;
+  vec3_t dir;
 
-  best_index = 0;
-  best_dist  = 99999.0f;
-  /* No explicit `if (numentities <= 0) return` guard: the loop's own entry test covers
-   * it and the single tail returns 0, sharing one epilogue between the empty and normal
-   * exits as the original does. */
+  bestentnum = 0;
+  bestdist = 99999;
   for ( i = 0; i < aasworld.numentities; i++ )
   {
-    ent = &aasworld.entities[i].i;
-    if ( ent->modelindex != target )
+    ent = &aasworld.entities[i];
+    if ( ent->i.modelindex != modelindex )
       continue;
-    VectorSubtract(ent->origin, ref, delta);
-    if ( abs((int)delta[0]) >= 40 )
-      continue;
-    if ( abs((int)delta[1]) >= 40 )
-      continue;
-    d = VectorLength(delta);
-    if ( d < best_dist )
+    VectorSubtract(ent->i.origin, origin, dir);
+    if ( abs((int)dir[0]) < 40 )
     {
-      best_dist  = (float)d;
-      best_index = i;
+      if ( abs((int)dir[1]) < 40 )
+      {
+        dist = VectorLength(dir);
+        if ( dist < bestdist )
+        {
+          bestdist = dist;
+          bestentnum = i;
+        }
+      }
     }
   }
-  return best_index;
+  return bestentnum;
 }
 
 // gladiator.dll: 1000B300..1000B585
@@ -460,7 +448,7 @@ int __cdecl AAS_BestReachableArea(vec3_t origin, vec3_t mins, vec3_t maxs, vec3_
 
 // gladiator.dll: 1000B640..1000B703
 // gladi386.so:   00014CBC..00014E69
-int InFieldOfVision(float *viewangles, float fov, float *angles)
+int AAS_InFieldOfVision(float *viewangles, float fov, float *angles)
 {
   int v5; // edi
   float delta;
@@ -499,7 +487,7 @@ int InFieldOfVision(float *viewangles, float fov, float *angles)
 
 // gladiator.dll: 1000B750..1000B9E2
 // gladi386.so:   00014E6C..000152B1
-int __cdecl BotEntityVisible(int viewer, float *eye, float *viewangles, float fov, int a5)
+int __cdecl AAS_EntityVisible(int viewer, float *eye, float *viewangles, float fov, int a5)
 {
   int contents_mask;             // contentmask
   int eyecontents;     // PointContents(eye)
@@ -526,7 +514,7 @@ int __cdecl BotEntityVisible(int viewer, float *eye, float *viewangles, float fo
   VectorAdd(ent->origin, middle, middle);
   VectorSubtract(middle, ((float *)eye), dir);
   Vector2Angles(dir, (float *)entangles);
-  if ( !InFieldOfVision(viewangles, fov, entangles) )
+  if ( !AAS_InFieldOfVision(viewangles, fov, entangles) )
     return 0;
   for ( i = 0; i < 3; i++ )
   {
@@ -597,7 +585,7 @@ int __cdecl sub_1000BAA0(int a1, float *a2, float *a3, float a4, int a5, int *a6
     aas_entity_t *ent = &aasworld.entities[v6];
     if ( ent->i.valid )
     {
-      if ( BotEntityVisible(a1, a2, a3, a4, v6) )
+      if ( AAS_EntityVisible(a1, a2, a3, a4, v6) )
       {
         a6[v7] = v6;
         ++v7;
@@ -612,7 +600,7 @@ int __cdecl sub_1000BAA0(int a1, float *a2, float *a3, float a4, int a5, int *a6
 
 // gladiator.dll: 1000BB30..1000BB74
 // gladi386.so:   00015340..000153B2
-int __cdecl AAS_NextBSPEntity(int ent)
+int __cdecl AAS_NextEntity(int entnum)
 {
   /* Q3's AAS_NextEntity text: the PARAMETER itself is clamped and advanced.
    * That one form is what both images show -- gcc copies an assigned-to
@@ -622,10 +610,10 @@ int __cdecl AAS_NextBSPEntity(int ent)
    * matched one image each. */
   if ( !aasworld.loaded ) return 0;
 
-  if ( ent < 0 ) ent = -1;
-  while ( ++ent < aasworld.numentities )
+  if ( entnum < 0 ) entnum = -1;
+  while ( ++entnum < aasworld.numentities )
   {
-    if ( aasworld.entities[ent].i.valid ) return ent;
+    if ( aasworld.entities[entnum].i.valid ) return entnum;
   }
   return 0;
 }

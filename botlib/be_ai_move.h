@@ -17,7 +17,7 @@
 #define MOVE_BFGJUMP					32
 
 /* Q3's move flags and move-result flags, verbatim from the same header except for
- * Gladiator's values.  The move flags are Q3's up to MFL_TELEPORTED: BotEntityInfo
+ * Gladiator's values.  The move flags are Q3's up to MFL_TELEPORTED: BotInitMoveState
  * derives 2, 16 and 32 from PMF_ON_GROUND and the water-jump and teleport timers, and
  * BotMoveToGoal sets 2, 4 and 8 from AAS_OnGround, AAS_Swimming and AAS_AgainstLadder.
  * The grapple pair sits one bit lower than in Q3, which later put MFL_GRAPPLEPULL at
@@ -67,7 +67,7 @@ int __cdecl BotMoveInDirection(bot_movestate_t *movestate, vec3_t dir, float spe
 bot_moveresult_t __cdecl BotMoveInGoalArea(bot_movestate_t *ms, bot_goal_t *goal);
 bot_moveresult_t __cdecl BotMoveToGoal(bot_movestate_t *movestate, bot_goal_t *goal, int travelflags);
 int __cdecl BotMovementViewTarget(bot_movestate_t *ms, bot_goal_t *goal, int travelflags, float *target);
-BOOL __cdecl BotOnMover(vec3_t origin, int entnum, aas_reachability_t* reach);
+BOOL __cdecl BotOnElevator(vec3_t origin, int entnum, aas_reachability_t* reach);
 int __cdecl BotReachabilityArea(int *origin, int client);
 int __cdecl BotReachabilityTime(aas_reachability_t* reach);
 void __cdecl BotResetAvoidReach(_DWORD *movestate);
@@ -91,8 +91,8 @@ BOOL __cdecl BotValidTravel(float *a1, int a2, aas_reachability_t *a3, int a4);
 int __cdecl BotWalkInDirection(bot_movestate_t *ms, vec3_t dir, float speed, int type);
 int __cdecl GrappleState(bot_movestate_t *ms, aas_reachability_t *reach);
 int __cdecl Intersection(float *p1, float *p2, float *p3, float *p4, float *out);
-void __cdecl MoverBottomCenter(aas_reachability_t *reach, vec3_t bottomcenter);
-BOOL __cdecl MoverDown(aas_reachability_t* reach);
-void *__cdecl sub_10034070(void *out);
+void __cdecl ElevatorBottomCenter(aas_reachability_t *reach, vec3_t bottomcenter);
+BOOL __cdecl ElevatorDown(aas_reachability_t* reach);
+void *__cdecl BotTravel_BFGJump(void *out);
 
 #endif /* BOTLIB_BE_AI_MOVE_H */

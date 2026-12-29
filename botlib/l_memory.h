@@ -14,11 +14,10 @@ typedef struct memoryblock_s {
 
 
 /* Declarations for what this TU defines — last, so the types above are in scope. */
-int __cdecl FreeMemory(void *ptr);  /* dummy `int` return; see definition */
+void __cdecl FreeMemory(void *ptr);
 
 memoryblock_t *BlockFromPointer(void *ptr, const char *str);
 void DumpMemory(void);
-int __cdecl FreeMemory(void *ptr);
 void *__cdecl GetClearedMemory(unsigned int size);
 void *__cdecl GetMemory(int size);
 void LinkMemoryBlock(memoryblock_t *block);

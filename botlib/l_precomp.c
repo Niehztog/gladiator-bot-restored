@@ -1,29 +1,19 @@
 /*
  * l_precomp.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10039200..0x1003E000.
+ * from the Windows gladiator.dll.  DLL extent 0x10039200..0x1003E0D8.
  */
 
 #include "botlib_port.h"
-#include "l_libvar.h"
-#undef VectorNegate
+#include "l_libvar.h"       /* libvar_t and ea_state_t, which be_interface.h uses */
 #include "be_ea.h"
-#include "q2files.h"
-#include "aasfile.h"
-#include "be_aas_def.h"
-#include "l_script.h"
-#include "l_precomp.h"
-#include "l_struct.h"
-#include "l_utils.h"
-#include "be_ai_def.h"
-#include "be_interface.h"
-#include "struct_sizes_asserts.h"
-#include "l_precomp.h"
-#include "be_ai_weight.h"
+/* From here on this is Q3 l_precomp.c's BOTLIB include list, plus l_utils.h for
+ * FindQuakeFile.  Keep it that short: cl.exe breaks a register tie in
+ * PC_ReadDefineParms by the number of declarations above it (see botlib_port.h). */
 #include "be_interface.h"
 #include "l_memory.h"
 #include "l_script.h"
-#include "l_log.h"   /* in Q3's BOTLIB include list; cl.exe tie-breaks see its seven
-                       * declarations -- without them PC_ReadDefineParms differs */
+#include "l_precomp.h"
+#include "l_log.h"
 #include "l_utils.h"
 
 /* Q3 l_precomp.c's own limits, verbatim; Gladiator always hashes its defines, so
@@ -46,7 +36,7 @@ int SourceError(source_t *src, char *Format, ...)
   va_start(va, Format);
   vsprintf(Buffer, Format, va);
   return botimport.Print(
-           3,
+           PRT_ERROR,
            "file %s, line %d: %s\n",
            src->scriptstack->filename,
            src->scriptstack->line,
@@ -64,7 +54,7 @@ int SourceWarning(source_t *src, char *Format, ...)
   va_start(va, Format);
   vsprintf(Buffer, Format, va);
   return botimport.Print(
-           2,
+           PRT_WARNING,
            "file %s, line %d: %s\n",
            src->scriptstack->filename,
            src->scriptstack->line,
@@ -484,7 +474,7 @@ int __cdecl PC_ExpandBuiltinDefine(source_t *src, define_t *define, char **a3, c
 {
   char *curtime;
   char *v7;
-  __time32_t t;
+  time_t t;
   token_t token __attribute__((aligned(8))); // [esp+14h] [ebp-430h] BYREF
 
   memcpy(&token, &src->cachedtoken, sizeof(token));
@@ -1162,41 +1152,41 @@ void __cdecl PC_AddGlobalDefinesToSource(source_t *source)
 
 // gladiator.dll: 1003B6C0..1003B774
 // gladi386.so:   0004DA9C..0004DCDF
-int __cdecl PC_Directive_if_def(source_t *src, int type)
+int __cdecl PC_Directive_if_def(source_t *source, int type)
 {
   define_t *def;
   token_t token;
   int skip;
 
-  if ( !PC_ReadLine(src, token.string) )
+  if ( !PC_ReadLine(source, token.string) )
   {
-    SourceError(src, "#ifdef without name");
+    SourceError(source, "#ifdef without name");
     return 0;
   }
   if ( token.type != TT_NAME )
   {
-    PC_UnreadSourceToken(src, token.string);
-    SourceError(src, "expected name after #ifdef, found %s", token.string);
+    PC_UnreadSourceToken(source, token.string);
+    SourceError(source, "expected name after #ifdef, found %s", token.string);
     return 0;
   }
-  def = PC_FindHashedDefine(src->definehash, token.string);
+  def = PC_FindHashedDefine(source->definehash, token.string);
   skip = (type == INDENT_IFDEF) == (def == NULL);
-  PC_PushIndent(src, type, skip);
+  PC_PushIndent(source, type, skip);
   return 1;
 }
 
 // gladiator.dll: 1003B7B0..1003B7C0
 // gladi386.so:   0004DCE0..0004DCFE
-int __cdecl PC_Directive_ifdef(source_t *src)
+int __cdecl PC_Directive_ifdef(source_t *source)
 {
-  return PC_Directive_if_def(src, INDENT_IFDEF);
+  return PC_Directive_if_def(source, INDENT_IFDEF);
 } //end of the function PC_Directive_ifdef
 
 // gladiator.dll: 1003B7D0..1003B7E0
 // gladi386.so:   0004DD00..0004DD1E
-int __cdecl PC_Directive_ifndef(source_t *src)
+int __cdecl PC_Directive_ifndef(source_t *source)
 {
-  return PC_Directive_if_def(src, INDENT_IFNDEF);
+  return PC_Directive_if_def(source, INDENT_IFNDEF);
 } //end of the function PC_Directive_ifndef
 
 // gladiator.dll: 1003B7F0..1003B85B
@@ -2134,21 +2124,21 @@ int __cdecl PC_ReadDollarDirective(source_t *source)
 // gladi386.so:   00050128..000502AD
 /* Uses the source_t->skip and ->definehash fields rather than the original's
  * width-dependent indexing. */
-int __cdecl PC_ReadTokenHandle(source_t *source, _DWORD *pc_token)
+int __cdecl PC_ReadToken(source_t *source, _DWORD *token)
 {
   define_t *v3;
 
   while ( 1 )
   {
-    if ( !PC_ReadSourceToken(source, (token_t *)pc_token) )
+    if ( !PC_ReadSourceToken(source, (token_t *)token) )
       return 0;
-    if ( ((token_t *)pc_token)->type == TT_PUNCTUATION && ((token_t *)pc_token)->string[0] == '#' )
+    if ( ((token_t *)token)->type == TT_PUNCTUATION && ((token_t *)token)->string[0] == '#' )
     {
       if ( !PC_ReadDirective(source) )
         return 0;
       continue;
     }
-    if ( ((token_t *)pc_token)->type == TT_PUNCTUATION && ((token_t *)pc_token)->string[0] == '$' )
+    if ( ((token_t *)token)->type == TT_PUNCTUATION && ((token_t *)token)->string[0] == '$' )
     {
       if ( !PC_ReadDollarDirective(source) )
         return 0;
@@ -2156,9 +2146,9 @@ int __cdecl PC_ReadTokenHandle(source_t *source, _DWORD *pc_token)
     }
     if ( source->skip )
       continue;
-    if ( ((token_t *)pc_token)->type == TT_NAME )
+    if ( ((token_t *)token)->type == TT_NAME )
     {
-      v3 = PC_FindHashedDefine(source->definehash, (const char *)pc_token);
+      v3 = PC_FindHashedDefine(source->definehash, (const char *)token);
       if ( v3 )
       {
         if ( !PC_ExpandDefineIntoSource(source, v3) )
@@ -2166,7 +2156,7 @@ int __cdecl PC_ReadTokenHandle(source_t *source, _DWORD *pc_token)
         continue;
       }
     }
-    memcpy(&source->cachedtoken, pc_token, sizeof(token_t));
+    memcpy(&source->cachedtoken, token, sizeof(token_t));
     return 1;
   }
 }
@@ -2177,7 +2167,7 @@ int __cdecl PC_ExpectTokenString(source_t *source, const char *string)
 {
   char token[sizeof(token_t)] __attribute__((aligned(8))); // [esp+8h] [ebp-430h] BYREF
 
-  if ( !PC_ReadTokenHandle(source, token) )
+  if ( !PC_ReadToken(source, token) )
   {
     SourceError(source, "couldn't find expected %s", string);
     return 0;
@@ -2197,7 +2187,7 @@ int __cdecl PC_ExpectTokenType(source_t *source, int type, int subtype, intptr_t
   char str[MAX_TOKEN]; // [esp+8h] [ebp-400h] BYREF
   token_t *tok = (token_t *)token;
 
-  if ( !PC_ReadTokenHandle(source, token) )
+  if ( !PC_ReadToken(source, token) )
   {
     SourceError(source, "couldn't read expected token");
     return 0;
@@ -2262,7 +2252,7 @@ int __cdecl PC_ExpectTokenType(source_t *source, int type, int subtype, intptr_t
 // gladi386.so:   000505D4..00050618
 int __cdecl PC_ExpectAnyToken(source_t *source, intptr_t token)
 {
-  if ( !PC_ReadTokenHandle(source, token) )
+  if ( !PC_ReadToken(source, token) )
   {
     SourceError(source, "couldn't read expected token");
     return 0;
@@ -2276,7 +2266,7 @@ int __cdecl PC_CheckTokenString(source_t *source, const char *string)
 {
   char tok[sizeof(token_t)] __attribute__((aligned(8))); // [esp+4h] [ebp-430h] BYREF
 
-  if ( !PC_ReadTokenHandle(source, tok) )
+  if ( !PC_ReadToken(source, tok) )
     return 0;
   if ( !strcmp(tok, string) )
     return 1;
@@ -2292,7 +2282,7 @@ int __cdecl PC_CheckTokenType(source_t *source, int type, int subtype, token_t *
 {
   token_t Buffer __attribute__((aligned(8))); // [esp+0h] [ebp-430h] BYREF
 
-  if ( !PC_ReadTokenHandle(source, &Buffer) )
+  if ( !PC_ReadToken(source, &Buffer) )
     return 0;
   if ( Buffer.type == type && (Buffer.subtype & subtype) == subtype )
   {
@@ -2311,7 +2301,7 @@ int __cdecl PC_SkipUntilString(source_t *source, char *string)
 {
   token_t Buffer __attribute__((aligned(8))); // [esp+10h] [ebp-430h] BYREF
 
-  while ( PC_ReadTokenHandle(source, &Buffer) )
+  while ( PC_ReadToken(source, &Buffer) )
   {
     if ( !strcmp(Buffer.string, string) )
       return 1;

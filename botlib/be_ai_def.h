@@ -24,7 +24,7 @@ struct bot_character_s;      /* layout defined later; needed by Characteristic_*
 struct bot_weaponstate_s;
 struct chatlist_s;
 
-/* ---- from botlib_structs.h ---- */
+/* ---- items, weapons, weights, chat files, move results ---- */
 #define MAX_INFOSTRING   80     /* "name" / "model" field width (stride 0x50) */
 #define MAX_SHORTSTRING  80
 
@@ -43,7 +43,7 @@ typedef struct iteminfo_s {
     char    name[80];        /* +0x000 — item config name (e.g. "Shotgun")    */
     char    dispname[80];    /* +0x050 — spawn classname for BSP matching (set by LoadItemConfig) */
     char    model[80];       /* +0x0A0 — model path                           */
-    int     modelindex;      /* +0x0F0 — engine model index, = AAS_IndexFromModel(model); filled by BotInitLevelItems */
+    int     modelindex;      /* +0x0F0 — engine model index, = AAS_IndexFromModel(model); filled by InitLevelItems */
     int     type;            /* +0x0F4 — item-type bitfield                   */
     int     index;           /* +0x0F8 — item index in inventory              */
     float   respawntime;     /* +0x0FC — respawn delay in seconds             */
@@ -203,7 +203,7 @@ typedef struct bot_randomlist_s {
 #define GFL_ITEM				1
 #define GFL_ROAM				2
 
-/* bot_goal_t — 56 bytes, as Q3 be_ai_goal.h.  BotGetLevelItemGoal fills the
+/* bot_goal_t — 56 bytes, as Q3 be_ai_goal.h.  GetLevelItemGoal fills the
  * leading 48; the item choosers also set flags and iteminfo, as in Q3. */
 typedef struct bot_goal_s {
     vec3_t                    origin;        /* +0   goal world position    */
@@ -336,7 +336,7 @@ typedef struct bot_moveresult_s {
     vec3_t ideal_viewangles;    /* +0x24 ideal view angles for the movement  */
 } bot_moveresult_t;             /* sizeof = 0x30 = 48 */
 
-/* ---- from chat_state.h ---- */
+/* ---- matching and the chat state ---- */
 #define MAX_MESSAGE_SIZE       0x96   /* 150 */
 #define MAX_MATCHVARIABLES     10
 
@@ -409,7 +409,7 @@ typedef struct bot_chatstate_s {
     /* No anonymous overlay: gcc 2.7.2.3 discards one (see bot_state_t).  The 188-byte
      * size is asserted below instead. */
     int  gender;                         /* +0   0=neutral, 1=female, 2=male; set by
-                                          * BotSetupClient from Characteristic_String(…, 3) */
+                                          * BotAI_SetupClient from Characteristic_String(…, 3) */
     char name[16];                       /* +4   chat name; BotSetChatName memsets 15 and
                                           * strncpy-limits to 15, so name[15] terminates */
     /* +20..+171 is ONE buffer holding the outgoing chat message:
@@ -469,7 +469,7 @@ typedef struct bot_consolemessage_s {
     struct bot_consolemessage_s   *next;         /* +164 / 64-bit: +168 */
 } bot_consolemessage_t;                          /* sizeof = 168 / 176 */
 
-/* ---- from bot_state.h ---- */
+/* ---- the bot state ---- */
 /* ../game/botlib.h has no include guards, so it cannot be re-included here:
  * includers must pull it in (after q_shared.h) before this header to make
  * bot_updateclient_t visible. */
@@ -477,9 +477,7 @@ typedef struct bot_consolemessage_s {
 #define BOT_STATE_SIZE       4560
 
 /* bot_movestate_t — inline movement state at bot_state_t +2880 (128 bytes).
- * Matches Q3 bot_movestate_t field-for-field with MAX_AVOIDREACH=1.
- * Unioned with the legacy `movestate[16]`/`areanum`/pad triple, so callers
- * passing `bs->movestate` as int* keep working alongside `bs->ms.areanum`. */
+ * Matches Q3 bot_movestate_t field-for-field with MAX_AVOIDREACH=1. */
 typedef struct bot_movestate_s {
     vec3_t  origin;                 /* +0   bot world position */
     vec3_t  velocity;               /* +12  bot velocity */
@@ -568,14 +566,11 @@ typedef struct bot_state_s {
     char   _pad_6B0h[16];         /* +1696..+1711 */
     vec3_t eye;                   /* +1712..+1723 */
     char   _pad_6BCh[4];          /* +1724..+1727 */
-    /* +1728..+2751: 1024-byte inventory mirror, memcpy'd each frame
-     * from `inventory_src` (+216).  BotUpdateInventory and
-     * BotUpdateBattleInventory overlay derived powerup/battle fields
-     * onto offsets the AI does not read as item slots. */
     int    inventory[MAX_ITEMS];  /* +1728..+2751 working copy of
-                                   * snapshot.inventory, with the derived
-                                   * slots (>= 200) overlaid onto indices
-                                   * the AI never reads as items.  Names
+                                   * snapshot.inventory, copied each frame.
+                                   * UpdateInventory and UpdateBattleInventory
+                                   * put derived values in the slots >= 200,
+                                   * which the AI never reads as items.  Names
                                    * in inv.h. */
     int    flags;               /* +2752 the BFL_* bits above */
     int    _i2756;                /* +2756 vestigial: no readers and no writers in the original */
@@ -624,24 +619,18 @@ typedef struct bot_state_s {
                                    * drives the 5-second post-kill celebration */
     float  arrive_time;           /* +2876 arrival at the accompanied teammate; waves are throttled
                                    * on `AAS_Time() - 2.0 > arrive_time` */
-    /* +2880..+3007 inline bot_movestate_t (128 B).  The union gives
-     * both the legacy decay-as-int* view (`bs->movestate`, used by the
-     * opaque BotMoveToGoal / BotResetAvoidReach / … calls) and the
-     * typed `bs->ms`.  `bs->areanum` at +2944 is the same memory as
-     * `bs->ms.areanum`. */
-    bot_movestate_t ms;           /* +2880..+3007 (128 B).  bs->areanum
-                                   * was an alias of ms.areanum. */
+    bot_movestate_t ms;           /* +2880..+3007 (128 B) */
     bot_goalstate_t goalstate;    /* +3008..+3979 (972 B) */
-    bot_chatstate_t chatstate;    /* +3980..+4167 (188 bytes; see chat_state.h) */
+    bot_chatstate_t chatstate;    /* +3980..+4167 (188 B) */
     int    weaponweights[7];      /* +4168..+4195 */
     int    enemy;                 /* +4196 */
     int    lastenemyareanum;      /* +4200 areanum of enemy's last-confirmed position */
     vec3_t lastenemyorigin;       /* +4204..+4215 enemy origin at last sighting */
     char   _pad_1058h[8];         /* +4216..+4223 */
     vec3_t viewangles;            /* +4224..+4235 current view angles, updated each frame in
-                                   * BotUpdateClient via AngleMod(delta_angles + viewangles);
-                                   * the "viewer angles" argument to BotEntityVisible /
-                                   * InFieldOfVision, overwritten with ideal_viewangles before
+                                   * BotAI_UpdateClient via AngleMod(delta_angles + viewangles);
+                                   * the "viewer angles" argument to AAS_EntityVisible /
+                                   * AAS_InFieldOfVision, overwritten with ideal_viewangles before
                                    * EA_View. */
     vec3_t ideal_viewangles;      /* +4236..+4247 Vector2Angles dst; copied into the EA_View arg */
     vec3_t viewanglespeed;        /* +4248..+4259 per-axis view-angle change rate, clamped toward
@@ -654,14 +643,14 @@ typedef struct bot_state_s {
                                    * {60,120,180,240,300} when established or extended, dropped
                                    * when `AAS_Time() > teamgoal_time` */
     float  teammatevisible_time;  /* +4332 last time the teammate was NOT visible: AAS_Time() the
-                                   * moment BotEntityVisible() returns false.  >10 s drops the LTG,
+                                   * moment AAS_EntityVisible() returns false.  >10 s drops the LTG,
                                    * >60 s triggers the "cannot find you" chat. */
     char   formation_teammate[16];/* +4336..+4351 netname of the formation-position teammate */
     char   teamleader[32];        /* +4352..+4383 netname of the team leader */
     float  formation_dist;        /* +4384 spacing to hold from formation_teammate; default 100.0f,
                                    * set by chat-match type 16 to atof(arg)*32.0 (units) or
                                    * *9.7536 (feet), clamped to [48,500] */
-    /* +4388..+4487 — BotGetFormationGoal's (0x1001D420) working set,
+    /* +4388..+4487 — BotFormationGoal's (0x1001D420) working set,
      * its only consumer; decomposes as 16+4+12+12+56 = 100. */
     char       formationgoal_name[16]; /* +4388 target netname; ClientFromName() input   */
     float      formationgoal_yawbias;  /* +4404 yaw bias added to the target's direction */
@@ -682,7 +671,7 @@ typedef struct bot_state_s {
 
 typedef int _bot_state_t_size_check[sizeof(bot_state_t) == BOT_STATE_SIZE ? 1 : -1];
 
-/* ---- from the reconstruction-era botlib_local.h ---- */
+/* ---- characters ---- */
 /* bot_character (botlib-private):
  *   { int numcharacteristics; bot_characteristic_t pairs[N]; char strings[]; }
  * Each pair is an int[2]: a byte-sized type at +0 (padded) and the value at +4.
@@ -809,7 +798,7 @@ typedef struct bot_chatvar_s { char *str; int len; } bot_chatvar_t;
 #endif
 
 /* Side-band pointer slots in bs->goalstate: itemweightconfig (weightconfig_t*,
- * set by BotLoadItemWeights, freed via FreeWeightConfig2) and itemweightindex
+ * set by BotLoadItemWeights, freed via FreeWeightConfig) and itemweightindex
  * (ItemWeightIndex's weight×itemconfig table, freed via FreeMemory). */
 #if BOTLIB_NEED_SIDEBAND
 #define BotGoalP0(bs) (botgoalstate_p0[(bs) - botstates])
@@ -875,8 +864,8 @@ typedef struct bot_chatvar_s { char *str; int len; } bot_chatvar_t;
 
 /* Side-band for the three waypoint head slots at bot_state_t +4544
  * (checkpoints), +4548 (patrolpoints) and +4552 (curpatrolpoint), indexed by
- * (bs - botstates).  Allocated in BotSetupLibrary, freed in
- * BotShutdownLibrary. */
+ * (bs - botstates).  Allocated in BotAI_Setup, freed in
+ * BotAI_Shutdown. */
 #if BOTLIB_NEED_SIDEBAND
 #define BotCheckpoints(bs)    (botcheckpoints[(bs) - botstates])
 #define BotPatrolpoints(bs)   (botpatrolpoints[(bs) - botstates])

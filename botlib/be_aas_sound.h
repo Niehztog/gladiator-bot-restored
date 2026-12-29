@@ -4,25 +4,25 @@
 #define BOTLIB_BE_AAS_SOUND_H
 
 /* Declarations for what this TU defines — last, so the types above are in scope. */
-extern structdef_t soundinfo_struct; /* sound info structdef — defined in botlib_structdefs.c */
+extern structdef_t soundinfo_struct; /* sound info structdef — defined in be_aas_sound.c */
 
-void __cdecl sub_1001C6F0(void);
-int __cdecl sub_1001C760(char *Source);
-void sub_1001CAB0();
-aas_soundpool_t *sub_1001CBE0();
-void sub_1001CC10(aas_soundpool_t *a1);
-void sub_1001CC50(aas_soundpool_t *a1);
-void sub_1001CCC0(aas_soundpool_t *a1);
-void sub_1001CD10(aas_soundpool_t *a1);
-void sub_1001CD80(aas_soundpool_t *a1);
+void __cdecl AAS_DumpSoundConfig(void);
+int __cdecl AAS_LoadSoundConfig(char *Source);
+void AAS_InitSoundHeap();
+aas_soundpool_t *AAS_AllocSound();
+void AAS_FreeSound(aas_soundpool_t *a1);
+void AAS_AddSoundToList(aas_soundpool_t *a1);
+void AAS_RemoveSoundFromList(aas_soundpool_t *a1);
+void AAS_AddSoundToDelayedList(aas_soundpool_t *a1);
+void AAS_RemoveSoundFromDelayedList(aas_soundpool_t *a1);
 void __cdecl sub_1001CDD0(int a1, int a2);
-int __cdecl sub_1001CE20(float *, int, int, int, float, float, float);
-void __cdecl sub_1001CFA0(float a1);
-int __cdecl sub_1001D040(aas_soundpool_t *p);
-int __cdecl sub_1001D070(aas_soundpool_t *p);
-float __cdecl sub_1001D0A0(float *listener, aas_soundpool_t *emitter);
+int __cdecl AAS_AddSound(float *, int, int, int, float, float, float);
+void __cdecl AAS_UpdateSounds(float a1);
+int __cdecl AAS_NextSound(aas_soundpool_t *p);
+int __cdecl AAS_SoundInfo(aas_soundpool_t *p);
+float __cdecl AAS_SoundVolume(float *listener, aas_soundpool_t *emitter);
 void sub_1001D140();
-int sub_1001D260();
-void sub_1001D290(void);  
+int AAS_SetupSound();
+void AAS_ShutdownSound(void);
 
 #endif /* BOTLIB_BE_AAS_SOUND_H */

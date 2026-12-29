@@ -335,6 +335,8 @@ endif
 # `check_docblocks.py` if a function loses its `// gladiator.dll:` /
 # `// gladi386.so:` address annotation, if a recorded range stops agreeing
 # with the reference images, or if two functions end up claiming one range.
+# `check_link_names.py` fails if a function name would put its jump in the wrong
+# place of gladiator.dll's jump table, i.e. is not the 1999 name.
 
 verify scan:
 	@echo "===> tools/scan_plane_stride.py"
@@ -357,6 +359,8 @@ verify scan:
 	${Q}python3 tools/scan_aarch64_call_trunc.py
 	@echo "===> tools/check_docblocks.py --verify-ranges"
 	${Q}python3 tools/check_docblocks.py --verify-ranges
+	@echo "===> tools/check_link_names.py"
+	${Q}python3 tools/check_link_names.py
 	@echo "===> tools/check_struct_sizes.py"
 	${Q}python3 tools/check_struct_sizes.py
 	@echo "===> tools/check_deviations.py"
@@ -468,11 +472,8 @@ endif
 
 # ----------
 
-# botlib.c is being progressively split back into Mr. Elusive's original
-# translation units (l_crc.c, l_log.c, ...); the boundaries are recovered in
-# .claude/memory/tu_partition.md.  Keep the split TUs in original .text order
-# between botlib.o and the glue objects -- the same order build_oracle_dll.sh's
-# SPLIT_TUS uses -- so both builds lay the image out the same way.
+# Mr. Elusive's original translation units (.claude/memory/tu_partition.md), in the
+# alphabetical order the 1999 DLL links them in; build_oracle_dll.sh has the same list.
 BOTLIB_OBJS_ = \
 	be_aas_bsphl.o \
 	be_aas_bspq2.o \
@@ -512,6 +513,11 @@ BOTLIB_OBJS_ = \
 	l_utils.o \
 	botlib_debug.o \
 	q_shared.o
+
+# The callers of Info-ZIP's UNZIP32.DLL and ZIP32.DLL.  Windows only, as in 1999.
+ifeq ($(YQ2_OSTYPE), Windows)
+BOTLIB_OBJS_ += l_unzip.o l_zip.o
+endif
 
 # ----------
 

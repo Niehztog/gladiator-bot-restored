@@ -1,11 +1,10 @@
 /*
  * be_aas_routealt.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1001A650..0x1001AB80.
+ * from the Windows gladiator.dll.  DLL extent 0x1001A650..0x1001ABDA.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"

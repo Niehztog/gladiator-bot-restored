@@ -1,11 +1,10 @@
 /*
  * l_struct.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x100404B0..0x1004123F.
+ * from the Windows gladiator.dll.  DLL extent 0x100404B0..0x1004122A.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"

@@ -25,7 +25,7 @@
 
 /* The two structs the engine and the botlib exchange by value.  Both are
  * pointer-free, so the sizes are the originals' on every target: 0x4CC is the
- * `rep movs ecx=0x133` in BotUpdateClient @0x100298BE, and 84 is bsp_trace_t
+ * `rep movs ecx=0x133` in BotAI_UpdateClient @0x100298BE, and 84 is bsp_trace_t
  * with the 1999 4-byte qboolean.  They are asserted here because a host
  * engine's q_shared.h can redefine both out from under ../game/botlib.h --
  * a C `bool` qboolean shrinks bsp_trace_t to 80 (fraction lands on endpos[0]),

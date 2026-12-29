@@ -1,11 +1,10 @@
 /*
  * be_ai_move.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10030A50..0x10034B90.
+ * from the Windows gladiator.dll.  DLL extent 0x10030A50..0x10034BA0.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -35,7 +34,7 @@
  * .bss, and gladi386.so has this word in .bss -- its .data has no be_ai_move entry at
  * all, while its leading run of TU statics is exactly 4 bytes longer than ours was. */
 static int dword_1006295C;
-static libvar_t *libvar_laserhook; /* libvar handle */
+static libvar_t *laserhook; /* libvar handle */
 
 // gladiator.dll: 10030A50..10030A8F
 // gladi386.so:   000400D8..0004016B
@@ -148,7 +147,7 @@ int __cdecl BotReachabilityArea(int *origin, int client)
 
 // gladiator.dll: 10030D00..10030E9A
 // gladi386.so:   0004040C..000405F1
-BOOL __cdecl BotOnMover(vec3_t origin, int entnum, aas_reachability_t* reach)
+BOOL __cdecl BotOnElevator(vec3_t origin, int entnum, aas_reachability_t* reach)
 {
   /* origin is a vec3 pointer and reach a reach_t pointer; as ints they truncate
    * the callers' pointers (BotTravel_Elevator passes an intptr_t reach). */
@@ -218,7 +217,7 @@ BOOL __cdecl BotOnMover(vec3_t origin, int entnum, aas_reachability_t* reach)
 
 // gladiator.dll: 10030F10..10030FA1
 // gladi386.so:   000405F4..000406A6
-BOOL __cdecl MoverDown(aas_reachability_t* reach)
+BOOL __cdecl ElevatorDown(aas_reachability_t* reach)
 {
   vec3_t mins; // BYREF
   vec3_t maxs; // BYREF
@@ -231,7 +230,7 @@ BOOL __cdecl MoverDown(aas_reachability_t* reach)
   if ( reach->traveltype != TRAVEL_ELEVATOR )
     return 0;
   AAS_BSPModelMinsMaxsOrigin(reach->facenum, angles, (float *)mins, (float *)maxs, (float *)origin);
-  if ( !AAS_OriginOfMoverWithModelNum(reach->facenum, origin) )
+  if ( !AAS_OriginOfEntityWithModelNum(reach->facenum, origin) )
   {
     botimport.Print(PRT_MESSAGE, "no entity with model %d\n", reach->facenum);
     return 0;
@@ -332,6 +331,8 @@ int __cdecl BotGetReachabilityToGoal(float *origin, int areanum, int entnum, int
 
 // gladiator.dll: 10031270..10031331
 // gladi386.so:   00040898..00040A7E
+/* The name is Q3's.  The jump table of gladiator.dll shows that it was another one here
+ * (asm_matching/msvc6/linknames.h). */
 int __cdecl BotMovementViewTarget(bot_movestate_t *ms, bot_goal_t *goal, int travelflags, float *target)
 {
   int reachnum; // eax
@@ -365,7 +366,7 @@ int __cdecl BotMovementViewTarget(bot_movestate_t *ms, bot_goal_t *goal, int tra
 
 // gladiator.dll: 10031380..10031412
 // gladi386.so:   00040A80..00040B1C
-void __cdecl MoverBottomCenter(aas_reachability_t *reach, vec3_t bottomcenter)
+void __cdecl ElevatorBottomCenter(aas_reachability_t *reach, vec3_t bottomcenter)
 {
   vec3_t mins; // BYREF
   vec3_t maxs; // BYREF
@@ -539,7 +540,7 @@ int __cdecl BotWalkInDirection(bot_movestate_t *ms, vec3_t dir, float speed, int
     {
       maxframes = (int)(2.0f / ms->thinktime);
     }
-    move = AAS_ClientMovementPrediction(
+    move = AAS_PredictClientMovement(
                       ms->entitynum,
                       ms->origin,
                       presencetype,
@@ -1191,7 +1192,7 @@ bot_moveresult_t __cdecl BotTravel_Elevator(bot_movestate_t *ms, aas_reachabilit
 
   BotClearMoveResult(&result);
   /* if standing on the plat */
-  if ( BotOnMover(ms->origin, ms->entitynum, reach) )
+  if ( BotOnElevator(ms->origin, ms->entitynum, reach) )
   {
     /* if vertically not too far from the end point */
     if ( (float)abs((int)(ms->origin[2] - reach->end[2])) < libvar_sv_maxbarrier->value )
@@ -1209,7 +1210,7 @@ bot_moveresult_t __cdecl BotTravel_Elevator(bot_movestate_t *ms, aas_reachabilit
     /* if not really close to the center of the elevator */
     else
     {
-      MoverBottomCenter(reach, bottomcenter);
+      ElevatorBottomCenter(reach, bottomcenter);
       VectorSubtract(bottomcenter, ms->origin, hordir);
       hordir[2] = 0;
       dist = VectorNormalize(hordir);
@@ -1230,7 +1231,7 @@ bot_moveresult_t __cdecl BotTravel_Elevator(bot_movestate_t *ms, aas_reachabilit
     if ( !(ms->moveflags & MFL_SWIMMING) ) dir1[2] = 0;
     dist1 = VectorNormalize(dir1);
     /* if the elevator isn't down */
-    if ( !MoverDown(reach) )
+    if ( !ElevatorDown(reach) )
     {
       dist = dist1;
       VectorCopy(dir1, dir);
@@ -1257,7 +1258,7 @@ bot_moveresult_t __cdecl BotTravel_Elevator(bot_movestate_t *ms, aas_reachabilit
       return result;
     }
     /* get direction and distance to elevator bottom center */
-    MoverBottomCenter(reach, bottomcenter);
+    ElevatorBottomCenter(reach, bottomcenter);
     VectorSubtract(bottomcenter, ms->origin, dir2);
     if ( !(ms->moveflags & MFL_SWIMMING) ) dir2[2] = 0;
     dist2 = VectorNormalize(dir2);
@@ -1305,7 +1306,7 @@ bot_moveresult_t __cdecl BotFinishTravel_Elevator(bot_movestate_t *ms, aas_reach
   bot_moveresult_t moveresult;      // [esp+2Ch] [ebp-30h] BYREF
 
   BotClearMoveResult(&moveresult);
-  MoverBottomCenter(reach, telegoal);
+  ElevatorBottomCenter(reach, telegoal);
   VectorSubtract(telegoal, ms->origin, telegoaldir);
   VectorSubtract(reach->end, ms->origin, reachdir);
   if ( fabs(telegoaldir[2]) < fabs(reachdir[2]) )
@@ -1334,14 +1335,14 @@ int __cdecl GrappleState(bot_movestate_t *ms, aas_reachability_t *reach)
   aas_entityinfo_t entinfo; // [esp+Ch] [ebp-F8h] BYREF
   (void)ms; /* movestate handle is unused by the entity scan */
 
-  if ( !libvar_laserhook )
-    libvar_laserhook = LibVar("laserhook", (char *)"0");
-  if ( libvar_laserhook->value == 0.0f && !dword_1006295C )
+  if ( !laserhook )
+    laserhook = LibVar("laserhook", (char *)"0");
+  if ( laserhook->value == 0.0f && !dword_1006295C )
     dword_1006295C = AAS_IndexFromModel("models/weapons/grapple/hook/tris.md2");
-  for ( i = AAS_NextBSPEntity(0); i; i = AAS_NextBSPEntity(i) )
+  for ( i = AAS_NextEntity(0); i; i = AAS_NextEntity(i) )
   {
-    if ( (libvar_laserhook->value != 0.0f || AAS_EntityModelindex(i) != dword_1006295C)
-      && (libvar_laserhook->value == 0.0f || (AAS_EntityRenderFX(i) & 0x80u) == 0) )
+    if ( (laserhook->value != 0.0f || AAS_EntityModelindex(i) != dword_1006295C)
+      && (laserhook->value == 0.0f || (AAS_EntityRenderFX(i) & 0x80u) == 0) )
     {
       continue;
     }
@@ -1511,7 +1512,7 @@ bot_moveresult_t __cdecl BotTravel_RocketJump(bot_movestate_t *ms, aas_reachabil
 // gladi386.so:   00044798..000447E5
 /* `bot_moveresult_t r; BotClearMoveResult(&r); *out = r;` — returning `out`,
  * which the original keeps in eax across the copy.  DEAD in Gladiator. */
-void *__cdecl sub_10034070(void *out)
+void *__cdecl BotTravel_BFGJump(void *out)
 {
   bot_moveresult_t moveresult;
   BotClearMoveResult(&moveresult);

@@ -48,17 +48,16 @@
 	TFL_TELEPORT|TFL_ELEVATOR|\
 	TFL_AIR|TFL_WATER
 
-/* The AAS internal structures and the aasworld instance, from the
- * IDA-emitted gladiator.dll.h.  This is what be_aas_def.h is for. */
+/* The AAS internal structures and the aasworld instance. */
 /* aas_soundpool_t — node of the AAS active-sound pool, a packed array of 52-byte
  * nodes (`52 * MAX_AAS_SOUNDS`) with prev/next at +44/+48.
  *
- * The subsystem is DEAD: nothing reaches the writer (sub_1001CE20), so entnum/channel
+ * The subsystem is DEAD: nothing reaches the writer (AAS_AddSound), so entnum/channel
  * are named from field position and game.h's positioned_sound() argument order, not
  * from a live call site.  attenuation (+40) is confirmed float by the disasm.
  *
  * Six aas_world fields reference these nodes:
- *   d_100669C4 = pool base (FreeMemory'd in sub_1001CAB0)
+ *   d_100669C4 = pool base (FreeMemory'd in AAS_InitSoundHeap)
  *   d_100669C8 = free-list head, chained via .next
  *   d_100669CC/D0 = head/tail of the endtime-sorted active list
  *   d_100669D4/D8 = head/tail of the starttime-sorted active list */
@@ -74,7 +73,7 @@ typedef struct aas_soundpool_s {
     int    channel;     /* +28 */
     int    soundindex;  /* +32 indexes aasworld.d_100669C0[] */
     float  volume;      /* +36 read as a float multiplier by
-                          * sub_1001D0A0's audibility formula */
+                          * AAS_SoundVolume's audibility formula */
     float  attenuation; /* +40 matches game.h's positioned_sound(origin, ent, channel,
                           * soundindex, volume, attenuation, timeofs) argument order;
                           * never read back (dead field) */
@@ -203,7 +202,7 @@ typedef struct aas_tracestack_s {
 } aas_tracestack_t;
 
 /* Q3's stop events, verbatim up to SE_GAP, the last one Gladiator's movement
- * prediction checks.  AAS_ClientMovementPrediction reports water as
+ * prediction checks.  AAS_PredictClientMovement reports water as
  * SE_ENTERSLIME; see there. */
 // client movement prediction stop events, stop as soon as:
 #define SE_NONE					0
@@ -227,7 +226,7 @@ typedef struct aas_trace_s {
 } aas_trace_t;
 
 /* Movement-prediction result — Gladiator's older 80-byte layout: no 'endarea', and a
- * float at +0x44 where Q3 carries int endcontents.  AAS_ClientMovementPrediction
+ * float at +0x44 where Q3 carries int endcontents.  AAS_PredictClientMovement
  * returns it BY VALUE (hidden-pointer ABI). */
 typedef struct aas_clientmove_s {
     float endpos[3];       /* +0x00 position at the end of movement prediction */
@@ -295,7 +294,7 @@ typedef struct aas_world_s {
     struct indexlist_s *imageindex_table;  /* +0x1CC */
     int   indexes_loaded;           /* +0x1D0 */
     int   numsoundinfo;             /* +0x1D4  (VA 0x100669B4) sound entry count        */
-    struct soundinfo_s *soundinfo;  /* +0x1D8  (VA 0x100669B8) soundinfo_t array (fwd-decl; full def in botlib_structs.h) */
+    struct soundinfo_s *soundinfo;  /* +0x1D8  (VA 0x100669B8) soundinfo_t array (fwd-decl; full def in be_ai_def.h) */
     int    d_100669BC;              /* +0x1DC */
     void **d_100669C0;              /* +0x1E0  per-soundindex pointers into soundinfo[] */
     /* Six pointers maintaining the aas_soundpool_t node pool (see above).  `int` in the
@@ -310,7 +309,7 @@ typedef struct aas_world_s {
                                                   bsp_pointlight_t pool, kept so the buffer
                                                   can be FreeMemory'd — unlike oldestcache,
                                                   this never advances.  Typed rather than the
-                                                  decompiler's `int`: sub_1000D340 indexes it
+                                                  decompiler's `int`: AAS_InitLightHeap indexes it
                                                   directly and re-reads it per statement,
                                                   which is what the .so emits. */
     struct bsp_pointlight_s *oldestcache;  /* +0x200  (VA 0x100669E0) — point-light free pool head */
@@ -347,31 +346,10 @@ _Static_assert(offsetof(aas_world_t, areaupdate)           == 0x288, "areaupdate
 _Static_assert(offsetof(aas_world_t, portalcache)          == 0x2A0, "portalcache");
 #endif /* __SIZEOF_POINTER__ == 4 */
 
-/* Single instance defined in botlib.c. */
+/* Single instance, defined in be_aas_main.c. */
 extern aas_world_t aasworld;
 
 typedef float  aas_vertex_t[3];
-
-
-/* Working struct for the AAS_Optimize* family.  Typed rather than the
- * decompiler's _DWORD[15] local, whose slots truncate 64-bit pointers. */
-typedef struct optimized_s {
-    int      numvertexes;        /*  0 */
-    void    *vertexes;           /*  1  12-byte vec3 per vertex */
-    int      numedges;           /*  2 */
-    void    *edges;              /*  3  8-byte aas_edge_t */
-    int      edgeindexsize;      /*  4 */
-    int     *edgeindex;          /*  5 */
-    int      numfaces;           /*  6 */
-    void    *faces;              /*  7  24-byte aas_face_t */
-    int      faceindexsize;      /*  8 */
-    int     *faceindex;          /*  9 */
-    int      numareas;           /* 10 */
-    void    *areas;              /* 11  48-byte aas_area_t */
-    int     *vertexremap;        /* 12  4*numvertexes */
-    int     *edgeremap;          /* 13  4*numedges */
-    int     *faceremap;          /* 14  4*numfaces */
-} optimized_t;
 
 typedef struct aas_link_s {
     int                entnum;     /* +0  */
@@ -382,7 +360,7 @@ typedef struct aas_link_s {
     struct aas_link_s *prev_area;  /* +20 per-entity area chain (back)   */
 } aas_link_t;
 
-struct bsp_link_s;   /* full definition in botlib_structs.h */
+struct bsp_link_s;   /* full definition in be_ai_def.h */
 
 /* aas_entityinfo_t — per-frame snapshot of one engine entity, the "info" half of
  * aas_entity_t.  Filled by AAS_UpdateEntity() from bot_updateentity_t; AAS_EntityInfo()
@@ -459,10 +437,10 @@ typedef struct aas_routingcache_s {
 } aas_routingcache_t;
 
 /* bsp_pointlight_t — Q2-specific dynamic point-light cache entry used by
- * BotAddPointLight / AAS_BSPTraceLight (Q3 stubs the whole subsystem).  Live list head
+ * AAS_AddPointLight / AAS_TraceLight (Q3 stubs the whole subsystem).  Live list head
  * is aasworld.newestcache, free pool aasworld.oldestcache.  52 bytes on 32-bit.
  *
- * Dormant at runtime: the engine never calls Export_BotAddPointLight in deathmatch, so
+ * Dormant at runtime: the engine never calls BotExportAddPointLight in deathmatch, so
  * the free pool is never seeded and the first allocation logs "Warning: empty list". */
 typedef struct bsp_pointlight_s {
     float origin[3];                     /* +0   */
@@ -476,8 +454,6 @@ typedef struct bsp_pointlight_s {
     struct bsp_pointlight_s *prev;       /* +48  head's prev == NULL */
 } bsp_pointlight_t;
 
-/* aas_routingupdate_t and aas_reversedreach_t are defined in
- * gladiator.dll.h with their full pointer-typed restored layouts. */
 
 typedef struct {
     int   numreachabilityareas;

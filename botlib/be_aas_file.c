@@ -1,11 +1,10 @@
 /*
  * be_aas_file.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1000BBA0..0x1000D340.
+ * from the Windows gladiator.dll.  DLL extent 0x1000BBA0..0x1000D252.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -568,44 +567,4 @@ qboolean __cdecl AAS_WriteAASFile(char *filename)
   }
   fclose(fp);
   return 1;
-}
-
-// gladiator.dll: 1000D340..1000D409
-// gladi386.so:   000179E4..00017CAB
-// Allocate and freelist-initialise the bsp_pointlight_t pool used by BotAddPointLight
-// and AAS_BSPTraceLight.  Pool size = max_aaslights * 52 bytes; default 128 lights.
-// After init the entire pool is chained via .next/.prev into aasworld.oldestcache (free
-// pool), and the pool base is stashed in aasworld._pad_1FC for later FreeMemory.
-// DEAD in Gladiator — /INCREMENTAL: in stock builds the engine never sets up
-// max_aaslights and never calls this init, so BotAddPointLight's free-list pop always
-// returns NULL and the point-light cache stays empty.
-/* Not `static`: gladi386.so exports this as one of its 809 .dynsym FUNCs, and a `static`
- * that is never called is not merely inlined by gcc 2.7.2.3 — it is DROPPED, so the
- * function vanishes from the ELF build entirely.  MSVC /Od emits an unreferenced static
- * anyway, which is why the DLL has it at 0x1000D340. */
-void sub_1000D340(void)
-{
-  /* `i` before `max`: gcc 2.7.2.3 gives each local its stack slot in DECLARATION order,
-   * so the order here is readable straight off the frame.  The real image keeps max at
-   * [esp+0x1c] and i at [esp+0x20]; declaring max first transposes the two. */
-  int i;
-  int max;
-
-  max = (int)LibVarValue("max_aaslights", "128");
-  if ( max < 0 || max > 0x10000 )
-  {
-    botimport.Print(PRT_ERROR, "max_aaslights out of range [0, 65536]");
-    max = 128;
-  }
-  aasworld.pointlightheap = (bsp_pointlight_t *)GetMemory(max * sizeof(bsp_pointlight_t));
-  aasworld.pointlightheap[0].prev = NULL;
-  aasworld.pointlightheap[0].next = &aasworld.pointlightheap[1];
-  for ( i = 1; i < max - 1; ++i )
-  {
-    aasworld.pointlightheap[i].prev = &aasworld.pointlightheap[i - 1];
-    aasworld.pointlightheap[i].next = &aasworld.pointlightheap[i + 1];
-  }
-  aasworld.pointlightheap[max - 1].prev = &aasworld.pointlightheap[max - 2];
-  aasworld.pointlightheap[max - 1].next = NULL;
-  aasworld.oldestcache = aasworld.pointlightheap;
 }

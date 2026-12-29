@@ -1,11 +1,10 @@
 /*
  * be_aas_sample.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1001AC00..0x1001C6C0.
+ * from the Windows gladiator.dll.  DLL extent 0x1001AC00..0x1001C6DD.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -185,7 +184,7 @@ int __cdecl AAS_AreaPresenceType(int areanum)
 // gladi386.so:   00028FC4..0002907B
 /* Q3 be_aas_sample.c's AAS_PointPresenceType, verbatim (1 = PRESENCE_NONE), in its
  * Q3 slot after AAS_AreaPresenceType.  Its one caller is the crouch test in
- * AAS_ClientMovementPrediction.  It used to carry the name AAS_PointContents, which
+ * AAS_PredictClientMovement.  It used to carry the name AAS_PointContents, which
  * belongs to the botimport wrapper at 0x10003080 -- and one call site had followed
  * the name to the wrong function (BotFinishTravel_WaterJump). */
 int __cdecl AAS_PointPresenceType(vec3_t point)
@@ -206,10 +205,8 @@ int __cdecl AAS_PointPresenceType(vec3_t point)
 // touches a plane first (side selects maxs-vs-mins per normal component, with the
 // +/-0.001 BBOX_NORMAL_EPSILON deadband), then return its dot product with the
 // negated normal on a local copy.  Q3's text verbatim, including the call to
-// VectorInverse -- the function the DLL really calls here (thunk 0x1000147E ->
-// 0x10043540), not the tree's surplus 1-arg VectorNegate.  Same slot as in Q3,
-// right before AAS_AreaEntityCollision.  DEAD in Gladiator -- kept only by
-// /INCREMENTAL.
+// VectorInverse (0x10043540).  Same slot as in Q3, right before
+// AAS_AreaEntityCollision.  DEAD in Gladiator -- kept only by /INCREMENTAL.
 float __cdecl AAS_BoxOriginDistanceFromPlane(vec3_t normal, vec3_t mins, vec3_t maxs, int side)
 {
   vec3_t v1, v2;
@@ -765,31 +762,31 @@ aas_face_t *__cdecl AAS_TraceEndFace(aas_trace_t *trace)
 // gladi386.so:   0002A4D0..0002A5D8
 /* Q3 be_aas_sample.c's AAS_BoxOnPlaneSide2, verbatim; its only caller is
  * AAS_AASLinkEntity, as in Q3.  The BSP-plane twin is sub_10006100. */
-int __cdecl AAS_BoxOnPlaneSide2(float *a1, float *a2, float *a3)
+int __cdecl AAS_BoxOnPlaneSide2(vec3_t absmins, vec3_t absmaxs, aas_plane_t *p)
 {
-  int   i, sides;
-  vec3_t corners[2]; /* [0]=closer to plane normal, [1]=farther */
+  int i, sides;
   float dist1, dist2;
+  vec3_t corners[2];
 
-  for ( i = 0; i < 3; ++i )
+  for ( i = 0; i < 3; i++ )
   {
-    if ( a3[i] < 0.0f )
+    if ( p->normal[i] < 0 )
     {
-      corners[0][i] = a1[i];
-      corners[1][i] = a2[i];
+      corners[0][i] = absmins[i];
+      corners[1][i] = absmaxs[i];
     }
     else
     {
-      corners[1][i] = a1[i];
-      corners[0][i] = a2[i];
+      corners[1][i] = absmins[i];
+      corners[0][i] = absmaxs[i];
     }
   }
-  dist1 = DotProduct(a3, corners[0]) - a3[3];
-  dist2 = DotProduct(a3, corners[1]) - a3[3];
+  dist1 = DotProduct(p->normal, corners[0]) - p->dist;
+  dist2 = DotProduct(p->normal, corners[1]) - p->dist;
   sides = 0;
-  if ( dist1 >= 0.0f )
+  if ( dist1 >= 0 )
     sides = 1;
-  if ( dist2 < 0.0f )
+  if ( dist2 < 0 )
     sides |= 2;
   return sides;
 }
@@ -916,7 +913,7 @@ aas_link_t *__cdecl AAS_AASLinkEntity(vec3_t absmins, vec3_t absmaxs, int entnum
      * 1-5% of the nodes in the stock and RA2 .aas files do.  There the shortcut takes
      * the wrong side, so the walk skips areas the box is in.  `type` stays set but
      * unused, so the #else arm's text is unchanged. */
-    side = AAS_BoxOnPlaneSide2(absmins, absmaxs, plane->normal);
+    side = AAS_BoxOnPlaneSide2(absmins, absmaxs, plane);
 #else
     if ( type < 3 )
     {
@@ -934,7 +931,7 @@ aas_link_t *__cdecl AAS_AASLinkEntity(vec3_t absmins, vec3_t absmaxs, int entnum
     }
     else
     {
-      side = AAS_BoxOnPlaneSide2(absmins, absmaxs, plane->normal);
+      side = AAS_BoxOnPlaneSide2(absmins, absmaxs, plane);
     }
 #endif
     if ( (side & 1) != 0 )

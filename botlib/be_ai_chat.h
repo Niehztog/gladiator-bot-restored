@@ -27,8 +27,8 @@ void __cdecl BotDumpSynonymList(int *synlist);
 void __cdecl BotEnterChat(bot_chatstate_t *chatstate, int clientto, int sendto);
 int __cdecl BotFindMatch(char *str, bot_match_t *match, int context);
 bot_stringlist_t *__cdecl BotFindStringInList(bot_stringlist_t *list, const char *string);
-int __cdecl BotFreeChatFile(bot_chatstate_t *chatstate);
-int __cdecl BotFreeChatState(bot_chatstate_t *cs);
+void __cdecl BotFreeChatFile(bot_chatstate_t *chatstate);
+void __cdecl BotFreeChatState(bot_chatstate_t *cs);
 static void BotFreeChatTree(chatlist_t *list);
 void __cdecl BotFreeMatchPieces(bot_matchpiece_t *matchpieces);
 void __cdecl BotFreeMatchTemplates(bot_matchtemplate_t *mt);
@@ -64,6 +64,6 @@ const char *__cdecl StringContainsWord(const char *str1, const char *str2, int c
 void __cdecl StringReplaceWords(const char *string, const char *synonym, const char *replacement);
 BOOL __cdecl StringsMatch(bot_matchpiece_t *pieces, bot_match_t *match);
 void __cdecl UnifyWhiteSpaces(void *string);
-void __cdecl BotPrintReplyChatKeys(bot_replychat_t *arg);
+void __cdecl BotPrintReplyChatKeys(bot_replychat_t *replychat);
 
 #endif /* BOTLIB_BE_AI_CHAT_H */

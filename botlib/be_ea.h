@@ -56,6 +56,6 @@ void __cdecl EA_Use(int client);
 void __cdecl EA_UseInv(int client, char *inv);
 void __cdecl EA_UseItem(int client, char *it);
 void __cdecl EA_View(int client, vec3_t viewangles);
-void __cdecl sub_100371B0(int client, int sequence);
+void __cdecl EA_Wave(int client, int sequence);
 
 #endif /* BOTLIB_BE_EA_H */

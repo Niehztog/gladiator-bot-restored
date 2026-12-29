@@ -12,9 +12,9 @@ void __cdecl AAS_ConnectedAreas_r(int *areanums, int numareas, int *connectedare
 void AAS_CreatePortals();
 int AAS_FindClusters();
 int AAS_FindPossiblePortals();
-int __cdecl AAS_FloodAreas_r(int *areanum, int cluster, int done);
+int __cdecl AAS_GetAdjacentAreasWithLessPresenceTypes_r(int *areanums, int numareas, int curareanum);
 int __cdecl AAS_FloodClusterAreas_r(int areanum, int clusternum);
-int __cdecl AAS_FloodClusterReachabilities(int clusternum);
+int __cdecl AAS_FloodClusterAreasUsingReachabilities(int clusternum);
 void AAS_InitClustering();
 void __cdecl AAS_NumberClusterPortals(int clusternum);
 void AAS_RemoveAllPortals();

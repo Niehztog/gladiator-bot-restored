@@ -5,10 +5,10 @@
 
 /* Declarations for what this TU defines — last, so the types above are in scope. */
 /* These declarations are load-bearing: without one, C's
- * default argument promotion passes Export_BotAIFrame's `float` as a `double`
- * and its caller's codegen changes (caught as Export_BotLibAI OUR+1 by the
+ * default argument promotion passes BotAI's `float` as a `double`
+ * and its caller's codegen changes (caught as BotExportAI OUR+1 by the
  * MSVC6 oracle). */
-int  Export_BotAIFrame(int a1, float a2);          /* be_ai2_main.c   0x10029320 */
+int  BotAI(int a1, float a2);          /* be_ai2_main.c   0x10029320 */
 extern int numbots;
 extern bsp_entity_t *entities;
 extern int gametype;
@@ -32,22 +32,22 @@ extern bot_state_t *botstates;
 float __cdecl AngleDifference(float ang1, float ang2);
 float BotChangeViewAngle(float angle, float ideal_angle, float speed);
 void __cdecl BotChangeViewAngles(bot_state_t *bs, float thinktime);
-int __cdecl BotClientSettings(int a1, const void *a2);
-int __cdecl BotConsoleMessage(int, int, char *Source);
-int __cdecl BotMoveClient(int a1, int a2);
+int __cdecl BotAI_ClientSettings(int a1, const void *a2);
+int __cdecl BotAI_ConsoleMessage(int, int, char *Source);
+int __cdecl BotAI_MoveClient(int a1, int a2);
 int __cdecl BotResetState(bot_state_t *bs);
-int __cdecl BotSettings(int a1, const void *a2);
-int __cdecl BotSetupClient(int, char *Source);
-int BotSetupLibrary();
-int __cdecl BotShutdownClient(int a1);
-void BotShutdownLibrary(void);
-int __cdecl BotUpdateClient(int a1, const void *a2);
+int __cdecl BotAI_Settings(int a1, const void *a2);
+int __cdecl BotAI_SetupClient(int, char *Source);
+int BotAI_Setup();
+int __cdecl BotAI_ShutdownClient(int a1);
+void BotAI_Shutdown(void);
+int __cdecl BotAI_UpdateClient(int a1, const void *a2);
 int __cdecl ClientFromName(const char *name);
 char *__cdecl ClientName(int client);
 char *__cdecl ClientSkin(int client);
-int Export_BotAIFrame(int a1, float a2);
+int BotAI(int a1, float a2);
 int NumBots();
-void sub_100292E0();
+void BotAIRegularUpdate();
 void sub_100293A0(bot_state_t *bs);
 int sub_10029C10();
 

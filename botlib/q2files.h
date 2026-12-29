@@ -23,8 +23,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #ifndef BOTLIB_Q2FILES_H
 #define BOTLIB_Q2FILES_H
 
-/* The Q2 BSP file header, from the IDA-emitted gladiator.dll.h.
- * This is Q2's own dheader_t; qfiles.h is where Q2 keeps it. */
 /* Q2 BSP file header (= dheader_t in Q2's qfiles.h), read by AAS_LoadBSPFile. */
 typedef struct { int fileofs; int filelen; } bsp_lump_t;
 typedef struct {

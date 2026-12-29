@@ -81,32 +81,37 @@ place to report it.
 
 ## Authenticity
 
-Progress isn't self-reported: every reconstructed function is rebuilt with
-the same compiler the original release used, then checked
-instruction-for-instruction against the shipped 1999 binary. Mr. Elusive
-shipped **two** independent v0.96 builds (see below), so there are two
-independent oracles:
+Mr. Elusive shipped v0.96 for Windows and in two builds for Linux, each with a
+bot library and a game module. **Built with the compilers he used, the source in
+this repository gives all six 1999 files back, byte for byte:**
 
-- **Windows** — the primary target. `gladiator.dll` is rebuilt with
-  **Microsoft Visual C++ 6.0** (the original 1998 RTM release, identified
-  from the DLL's own PE Rich header — not a later service pack, which
-  measurably changes the generated code). Of **820** routines, **814
-  (99%)** come out byte-identical machine code. The other six differ only
-  in register allocation or instruction scheduling, by at most two
-  instructions. **Nothing missing, nothing invented.**
-- **Linux** — a second, independent channel. `gladi386.so` is rebuilt with
-  **gcc 2.7.2.3**, the compiler recorded inside the 1999 binary itself. Of
-  **810** routines, **807 (99.6%)** are byte-identical; the other three
-  differ in register allocation and scheduling, not in logic. Nothing
-  missing here either. The game module shipped beside it goes one step
-  further: built from this repository's `game/`, it reproduces the 1999
-  `gamei386.so` byte for byte, the whole file and not just its routines.
+| 1999 file | Compiler | Size |
+|---|---|---|
+| `gladiator.dll` (Windows bot library) | Microsoft Visual C++ 6.0 | 425,984 bytes, all identical |
+| `gamex86.dll` (Windows game module) | Microsoft Visual C++ 6.0 | 856,064 bytes, all identical |
+| `gladi386.so` (Linux bot library, glibc) | gcc 2.7.2.3 | 380,840 bytes, all identical |
+| `gamei386.so` (Linux game module, glibc) | gcc 2.7.2.3 | 1,033,308 bytes, all identical |
+| `gladi386.so` (Linux bot library, libc5) | gcc 2.7.2.1 | 381,288 bytes, all identical |
+| `gamei386.so` (Linux game module, libc5) | gcc 2.7.2.1 | 1,029,432 bytes, all identical |
 
-Both oracles compile the *same* source text; the next section explains
-what that means for the two releases. Each remaining gap is a concrete,
-measurable target, not a guess — the counts above come from a per-routine
-audit against both oracles, so they only move when the source actually
-does.
+Visual C++ is the original 1998 release, identified from the DLL's own PE
+Rich header; a later service pack measurably changes the generated code. The
+gcc versions are recorded inside the Linux files themselves; the ones that fit
+are those of Red Hat Linux 5.2 and 4.2. All three compilers read the *same*
+source text; the next section explains what that means for the releases.
+
+What a compiler throws away cannot be proven this way:
+
+- **Comments, and most names of variables and parameters.** Many are known
+  from Quake III Arena, whose bot code Mr. Elusive wrote next, or from the
+  Linux files. The others are ours.
+- **Function names.** The Windows linker sorts one table of the bot library by
+  a hash of the names, so a wrong name nearly always shows. 29 names are still
+  unknown: 24 of those functions have a placeholder (`sub_...`), five the name
+  of their counterpart in Quake or in the Linux file.
+
+And two things are not in the source at all: the comparison puts the 1999 link
+time into the Windows files, and the game modules are built with the 1999 date.
 
 ## A note on "version 0.96"
 
@@ -119,7 +124,7 @@ Mr. Elusive shipped v0.96 for two platforms, two weeks apart:
 They are the same bot. Both packages carry the same readme ("version 0.96,
 18th July 1999"), byte-identical bot data (`pak7.pak`) and the same map
 tool, BSPC 1.4 (`bspc.exe` on Windows, `bspci386` on Linux). One source
-text, the one in this repository, compiles to both bot libraries, and
+text, the one in this repository, compiles to all of them, and
 every routine in the Linux library has its Windows counterpart, apart from
 a few small helpers the Windows compiler folded into their callers. The
 navigation code in particular is identical, down to the same ten

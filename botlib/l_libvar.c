@@ -1,11 +1,10 @@
 /*
  * l_libvar.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10038750..0x10038BDF.
+ * from the Windows gladiator.dll.  DLL extent 0x10038750..0x10038BC9.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -109,7 +108,7 @@ libvar_t *__cdecl LibVarGet(const char *var_name)
 
   for ( v = libvarlist; v; v = v->next )
   {
-    if ( !_strcmpi(v->name, var_name) )
+    if ( !strcmpi(v->name, var_name) )
       return v;
   }
   return NULL;

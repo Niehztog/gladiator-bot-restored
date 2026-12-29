@@ -6,7 +6,7 @@
 int __cdecl AAS_AgainstLadder(vec3_t origin);
 void __cdecl AAS_ApplyFriction(vec3_t vel, float friction, float stopspeed, float frametime);
 float __cdecl AAS_BFGJumpZVelocity(vec3_t origin);
-aas_clientmove_t __cdecl AAS_ClientMovementPrediction(int entnum, vec3_t origin, int presencetype, int onground, vec3_t velocity, vec3_t cmdmove, int cmdframes, int maxframes, float frametime, int stopevent, int visualize);
+aas_clientmove_t __cdecl AAS_PredictClientMovement(int entnum, vec3_t origin, int presencetype, int onground, vec3_t velocity, vec3_t cmdmove, int cmdframes, int maxframes, float frametime, int stopevent, int visualize);
 int __cdecl AAS_HorizontalVelocityForJump(float zvel, vec3_t start, vec3_t end, float * velocity);
 void __cdecl AAS_JumpReachRunStart(aas_reachability_t* reach, intptr_t runstart);
 BOOL __cdecl AAS_OnGround(vec3_t origin, int presencetype, int passent);

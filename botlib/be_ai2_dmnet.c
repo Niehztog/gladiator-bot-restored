@@ -1,11 +1,10 @@
 /*
  * be_ai2_dmnet.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1001D2B0..0x10020B10.
+ * from the Windows gladiator.dll.  DLL extent 0x1001D2B0..0x10020E05.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -116,7 +115,7 @@ void __cdecl BotRecordNodeSwitch(bot_state_t *bs, const char *node, const char *
  *
  * DEAD in shipped Gladiator.  Must NOT be static: /O2 would dead-strip it,
  * whereas /INCREMENTAL kept it in the original. */
-int BotGetFormationGoal(bot_state_t *bs)
+int BotFormationGoal(bot_state_t *bs)
 {
   aas_entityinfo_t entinfo;
   vec3_t dir;
@@ -160,7 +159,7 @@ int BotGetFormationGoal(bot_state_t *bs)
   start[2] += 1;
   VectorScale(dir, 400.0f, velocity);
   /* 0.1 s of motion */
-  move = AAS_ClientMovementPrediction(-1, start,
+  move = AAS_PredictClientMovement(-1, start,
                                       PRESENCE_NORMAL, 1, vec3_origin, velocity,
                                       1, 2, 0.1f,
                                       SE_ENTERWATER|SE_ENTERSLIME|SE_ENTERLAVA|SE_HITGROUNDDAMAGE|SE_GAP, 0);
@@ -201,7 +200,7 @@ int BotGetFormationGoal(bot_state_t *bs)
  * every block to that one epilogue (the defend and rush-base blocks carry their
  * pending BotResetAvoidReach argument pop into it), which per-block returns do not
  * reproduce. */
-bot_goal_t *__cdecl BotLongTermGoal(bot_state_t *bs, int tfl, int retreat)
+bot_goal_t *__cdecl BotGetLongTermGoal(bot_state_t *bs, int tfl, int retreat)
 {
   vec3_t target, dir;
   char netname[128];
@@ -225,7 +224,7 @@ bot_goal_t *__cdecl BotLongTermGoal(bot_state_t *bs, int tfl, int retreat)
     if ( bs->teammatevisible_time < AAS_Time() - 10 )
       bs->ltgtype = 0;
     entinfo = AAS_EntityInfo(bs->teammate);
-    if ( BotEntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360, bs->teammate) )
+    if ( AAS_EntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360, bs->teammate) )
     {
       VectorSubtract(entinfo.origin, bs->origin, dir);
       if ( VectorLength(dir) < 100 )
@@ -267,7 +266,7 @@ bot_goal_t *__cdecl BotLongTermGoal(bot_state_t *bs, int tfl, int retreat)
       bs->ltgtype = 0;
     }
     entinfo = AAS_EntityInfo(bs->teammate);
-    if ( BotEntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360, bs->teammate) )
+    if ( AAS_EntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360, bs->teammate) )
     {
       bs->teammatevisible_time = AAS_Time();
       VectorSubtract(entinfo.origin, bs->origin, dir);
@@ -285,7 +284,7 @@ bot_goal_t *__cdecl BotLongTermGoal(bot_state_t *bs, int tfl, int retreat)
         {
           if ( !bs->arrive_time )
           {
-            sub_100371B0(bs->client, 1);
+            EA_Wave(bs->client, 1);
             BotInitialChat(&bs->chatstate, "accompany_arrive", EasyClientName(bs->teammate - 1, netname), NULL);
             BotEnterChat(&bs->chatstate, bs->client, CHAT_TEAM);
             bs->arrive_time = AAS_Time();
@@ -298,9 +297,9 @@ bot_goal_t *__cdecl BotLongTermGoal(bot_state_t *bs, int tfl, int retreat)
           {
             switch ( (int)floor(random() * 2.9) )
             {
-              case 0: sub_100371B0(bs->client, 0); break;
-              case 1: sub_100371B0(bs->client, 2); break;
-              default: sub_100371B0(bs->client, 3); break;
+              case 0: EA_Wave(bs->client, 0); break;
+              case 1: EA_Wave(bs->client, 2); break;
+              default: EA_Wave(bs->client, 3); break;
             }
           }
         }
@@ -345,14 +344,14 @@ bot_goal_t *__cdecl BotLongTermGoal(bot_state_t *bs, int tfl, int retreat)
   {
     if ( bs->teammessage_time && bs->teammessage_time < AAS_Time() )
     {
-      BotInitialChat(&bs->chatstate, "defend_start", BotGoalName(bs->teamgoal.number), NULL);
+      BotInitialChat(&bs->chatstate, "defend_start", GoalName(bs->teamgoal.number), NULL);
       BotEnterChat(&bs->chatstate, bs->client, CHAT_TEAM);
       bs->teammessage_time = 0;
     }
     goal = &bs->teamgoal;
     if ( bs->teamgoal_time < AAS_Time() )
     {
-      BotInitialChat(&bs->chatstate, "defend_stop", BotGoalName(bs->teamgoal.number), NULL);
+      BotInitialChat(&bs->chatstate, "defend_stop", GoalName(bs->teamgoal.number), NULL);
       BotEnterChat(&bs->chatstate, bs->client, CHAT_TEAM);
       bs->ltgtype = 0;
     }
@@ -503,7 +502,7 @@ bot_goal_t *__cdecl BotLongTermGoal(bot_state_t *bs, int tfl, int retreat)
       bs->ltgtype = 0;
     if ( BotTouchingGoal(bs->origin, (float *)goal) )
     {
-      if ( BotCTFCarryingFlag(bs) )
+      if ( CTFCarryingFlag(bs) )
       {
         BotResetAvoidReach((_DWORD *)&bs->ms);
         bs->rushbaseaway_time = AAS_Time() + 5 + 10 * random();
@@ -564,12 +563,12 @@ void __cdecl AIEnter_Intermission(bot_state_t *bs)
 // gladi386.so:   00034CA0..00034D19
 int __cdecl AINode_Intermission(bot_state_t *bs)
 {
-  if ( !BotIntermission(bs) )
+  if ( !Intermission(bs) )
   {
     if ( BotChat_StartLevel(bs) )
-      *(float *)((char *)bs + 2812) = AAS_Time() + BotChatTime(bs);
+      bs->stand_time = AAS_Time() + BotChatTime(bs);
     else
-      *(float *)((char *)bs + 2812) = AAS_Time() + 2.0f;
+      bs->stand_time = AAS_Time() + 2;
     AIEnter_Stand(bs);
   }
   return 1;
@@ -716,7 +715,7 @@ int __cdecl AINode_Seek_ActivateEntity(bot_state_t *bs)
     AIEnter_Observer(bs);
     return 0;
   }
-  if ( BotIntermission(bs) )
+  if ( Intermission(bs) )
   {
     AIEnter_Intermission(bs);
     return 0;
@@ -738,8 +737,8 @@ int __cdecl AINode_Seek_ActivateEntity(bot_state_t *bs)
     AIEnter_Seek_NBG(bs);
     return 0;
   }
-  BotBattleUseItems(bs);
-  BotEntityInfo(bs, (_DWORD *)&bs->ms);
+  UseItems(bs);
+  BotInitMoveState(bs, &bs->ms);
   v15 = BotMoveToGoal((bot_movestate_t *)&bs->ms, (bot_goal_t *)(intptr_t)ent, v8);
   if ( v15.failure )
   {
@@ -806,7 +805,7 @@ void __cdecl AIEnter_Seek_NBG(bot_state_t *bs)
   goal = (bot_goal_t *)BotGetTopGoal(&bs->goalstate);
   if ( goal )
   {
-    v2 = (const char *)BotGoalName(goal->number);
+    v2 = (const char *)GoalName(goal->number);
     BotRecordNodeSwitch(bs, "seek NBG", v2);
   }
   else
@@ -835,7 +834,7 @@ int __cdecl AINode_Seek_NBG(bot_state_t *bs)
     AIEnter_Observer(bs);
     return 0;
   }
-  if ( BotIntermission(bs) )
+  if ( Intermission(bs) )
   {
     AIEnter_Intermission(bs);
     return 0;
@@ -878,8 +877,8 @@ int __cdecl AINode_Seek_NBG(bot_state_t *bs)
     AIEnter_Seek_LTG(bs);
     return 0;
   }
-  BotBattleUseItems(bs);
-  BotEntityInfo(bs, (_DWORD *)&bs->ms);
+  UseItems(bs);
+  BotInitMoveState(bs, &bs->ms);
   moveresult = BotMoveToGoal((bot_movestate_t *)&bs->ms, (bot_goal_t *)(intptr_t)goal, v8);
   if ( moveresult.failure )
   {
@@ -897,7 +896,7 @@ int __cdecl AINode_Seek_NBG(bot_state_t *bs)
      * (thinktime*0.8) is not spilled to a QWORD slot across the call. */
     if ( random() < bs->thinktime * 0.8 )
     {
-    BotRoamGoal(bs, target);   /* aarch64: was `a1` — see note in BotLongTermGoal */
+    BotRoamGoal(bs, target);   /* aarch64: was `a1` — see note in BotGetLongTermGoal */
     VectorSubtract(target, bs->origin, dir);
     Vector2Angles(dir, bs->ideal_viewangles);
     bs->ideal_viewangles[2] = bs->ideal_viewangles[2] * 0.5;
@@ -963,7 +962,7 @@ void __cdecl AIEnter_Seek_LTG(bot_state_t *bs)
   goal = (bot_goal_t *)BotGetTopGoal(&bs->goalstate);
   if ( goal )
   {
-    v2 = (const char *)BotGoalName(goal->number);
+    v2 = (const char *)GoalName(goal->number);
     BotRecordNodeSwitch(bs, "seek LTG", v2);
   }
   else
@@ -987,7 +986,7 @@ int __cdecl AINode_Seek_LTG(bot_state_t *bs)
     AIEnter_Observer(bs);
     return 0;
   }
-  if ( BotIntermission(bs) )
+  if ( Intermission(bs) )
   {
     AIEnter_Intermission(bs);
     return 0;
@@ -1014,9 +1013,9 @@ int __cdecl AINode_Seek_LTG(bot_state_t *bs)
     if ( random() < bs->thinktime )
     {
       if ( random() < 0.5 )
-        sub_100371B0(bs->client, 0);
+        EA_Wave(bs->client, 0);
       else
-        sub_100371B0(bs->client, 2);
+        EA_Wave(bs->client, 2);
     }
   }
   if ( BotFindEnemy(bs) )
@@ -1035,8 +1034,8 @@ int __cdecl AINode_Seek_LTG(bot_state_t *bs)
     }
   }
   if ( ctf->value )
-    BotCTFSeekGoals(bs);
-  goal = (bot_goal_t *)BotLongTermGoal(bs, tfl, 0);
+    BotSeekCTFGoals(bs);
+  goal = (bot_goal_t *)BotGetLongTermGoal(bs, tfl, 0);
   if ( !goal )
   {
     BotChangeViewAngles(bs, bs->thinktime);
@@ -1057,8 +1056,8 @@ int __cdecl AINode_Seek_LTG(bot_state_t *bs)
       return 0;
     }
   }
-  BotBattleUseItems(bs);
-  BotEntityInfo(bs, (_DWORD *)&bs->ms);
+  UseItems(bs);
+  BotInitMoveState(bs, &bs->ms);
   moveresult = BotMoveToGoal((bot_movestate_t *)&bs->ms, goal, tfl);
   if ( moveresult.failure )
   {
@@ -1138,7 +1137,7 @@ int __cdecl AINode_Battle_Fight(bot_state_t *bs)
     AIEnter_Observer(bs);
     return 0;
   }
-  if ( BotIntermission(bs) )
+  if ( Intermission(bs) )
   {
     AIEnter_Intermission(bs);
     return 0;
@@ -1151,7 +1150,7 @@ int __cdecl AINode_Battle_Fight(bot_state_t *bs)
   /* Inline, not a shared label: MSVC6 keeps a physical copy of
    * `AIEnter_Seek_LTG(bs); return 0;` here.  gcc 2.7.2.3 cross-jumps it onto the
    * textually identical `else { AIEnter_Seek_LTG(bs); return 0; }` arm of the
-   * `!BotEntityVisible` test below -- which it can only do because that arm is
+   * `!AAS_EntityVisible` test below -- which it can only do because that arm is
    * written with its OWN return, as in Q3.  (The earlier reading, that the two
    * compilers disagree here, came from a shared `return 0` after that if/else.) */
   if ( !bs->enemy )
@@ -1190,11 +1189,11 @@ int __cdecl AINode_Battle_Fight(bot_state_t *bs)
       (*(int *)&bs->lastenemyorigin[2]) = *(int *)&entinfo.origin[2];
       bs->lastenemyareanum = areanum;
     }
-    BotUpdateBattleInventory(bs, bs->enemy);
+    UpdateBattleInventory(bs, bs->enemy);
     /* Q3's order: test not-visible FIRST and early-out to the chase/seek branch,
        leaving the attack pipeline as the fall-through; and Q3's return in EACH arm
        (see the `!bs->enemy` note above). */
-    if ( !BotEntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360.0, bs->enemy) )
+    if ( !AAS_EntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360.0, bs->enemy) )
     {
       if ( BotWantsToChase((int *)bs) )
       {
@@ -1212,10 +1211,10 @@ int __cdecl AINode_Battle_Fight(bot_state_t *bs)
       v8 = TFL_DEFAULT|TFL_GRAPPLEHOOK;
     if ( rocketjump->value != 0.0f && BotCanAndWantsToRocketJump(bs) )
       v8 |= TFL_ROCKETJUMP;
-    sub_10020FE0(bs, BotWS(bs));
+    BotInitWeaponState(bs, BotWS(bs));
     BotChooseBestFightWeapon(BotWS(bs));
     sub_100215E0(bs);
-    BotBattleUseItems(bs);
+    UseItems(bs);
     moveresult = BotAttackMove(bs, v8);
     if ( moveresult.failure )
     {
@@ -1268,7 +1267,7 @@ int __cdecl AINode_Battle_Chase(bot_state_t *bs)
     AIEnter_Observer(bs);
     return 0;
   }
-  if ( BotIntermission(bs) )
+  if ( Intermission(bs) )
   {
     AIEnter_Intermission(bs);
     return 0;
@@ -1283,7 +1282,7 @@ int __cdecl AINode_Battle_Chase(bot_state_t *bs)
     AIEnter_Seek_LTG(bs);
     return 0;
   }
-  if ( BotEntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360.0, bs->enemy) )
+  if ( AAS_EntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360.0, bs->enemy) )
   {
     BotResetLastAvoidReach(&bs->ms);
     AIEnter_Battle_Fight(bs);
@@ -1335,9 +1334,9 @@ int __cdecl AINode_Battle_Chase(bot_state_t *bs)
   }
   else
   {
-    BotUpdateBattleInventory(bs, bs->enemy);
-    BotBattleUseItems(bs);
-    BotEntityInfo(bs, (_DWORD *)&bs->ms);
+    UpdateBattleInventory(bs, bs->enemy);
+    UseItems(bs);
+    BotInitMoveState(bs, &bs->ms);
     moveresult = BotMoveToGoal((bot_movestate_t *)&bs->ms, &goal, tfl);
     if ( moveresult.failure )
     {
@@ -1407,7 +1406,7 @@ void __cdecl AIEnter_Battle_Retreat(bot_state_t *bs)
 int __cdecl AINode_Battle_Retreat(bot_state_t *bs)
 {
 
-  bot_goal_t *goal; // esi (was int — holds BotLongTermGoal pointer)
+  bot_goal_t *goal; // esi (was int — holds BotGetLongTermGoal pointer)
   int v2; // edi
   float v4; // st7
   float attack_skill; // captured BFloat dodge probability
@@ -1423,7 +1422,7 @@ int __cdecl AINode_Battle_Retreat(bot_state_t *bs)
     AIEnter_Observer(bs);
     return 0;
   }
-  if ( BotIntermission(bs) )
+  if ( Intermission(bs) )
   {
     AIEnter_Intermission(bs);
     return 0;
@@ -1447,7 +1446,7 @@ int __cdecl AINode_Battle_Retreat(bot_state_t *bs)
   v2 = TFL_DEFAULT;
   if ( usehook->value != 0.0f )
     v2 |= TFL_GRAPPLEHOOK;
-  BotUpdateBattleInventory(bs, bs->enemy);
+  UpdateBattleInventory(bs, bs->enemy);
   if ( BotWantsToChase((int *)bs) )
   {
     BotEmptyGoalStack(&bs->goalstate);
@@ -1456,14 +1455,14 @@ int __cdecl AINode_Battle_Retreat(bot_state_t *bs)
   }
   else
   {
-    if ( !BotEntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360.0, bs->enemy) )
+    if ( !AAS_EntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360.0, bs->enemy) )
     {
       AIEnter_Seek_LTG(bs);
       return 0;
     }
     if ( ctf->value != 0.0f )
-      BotCTFRetreatGoals(bs);
-    goal = (bot_goal_t *)BotLongTermGoal(bs, v2, 1);
+      BotRetreatCTFGoals(bs);
+    goal = (bot_goal_t *)BotGetLongTermGoal(bs, v2, 1);
     if ( !goal )
     {
       BotChangeViewAngles(bs, bs->thinktime);
@@ -1482,8 +1481,8 @@ int __cdecl AINode_Battle_Retreat(bot_state_t *bs)
       }
       else
       {
-        BotBattleUseItems(bs);
-        BotEntityInfo(bs, (_DWORD *)&bs->ms);
+        UseItems(bs);
+        BotInitMoveState(bs, &bs->ms);
         moveresult = BotMoveToGoal((bot_movestate_t *)&bs->ms, (bot_goal_t *)(intptr_t)goal, v2);
         if ( moveresult.failure )
         {
@@ -1491,7 +1490,7 @@ int __cdecl AINode_Battle_Retreat(bot_state_t *bs)
           bs->ltg_time = 0.0f;
         }
         BotAIBlocked(bs, &moveresult, 0);
-        sub_10020FE0(bs, BotWS(bs));
+        BotInitWeaponState(bs, BotWS(bs));
         BotChooseBestFightWeapon(BotWS(bs));
         if ( (moveresult.flags & MOVERESULT_MOVEMENTVIEW) != 0 )
         {
@@ -1569,7 +1568,7 @@ int __cdecl AINode_Battle_NBG(bot_state_t *bs)
     AIEnter_Observer(bs);
     return 0;
   }
-  if ( BotIntermission(bs) )
+  if ( Intermission(bs) )
   {
     AIEnter_Intermission(bs);
     return 0;
@@ -1626,8 +1625,8 @@ int __cdecl AINode_Battle_NBG(bot_state_t *bs)
       AIEnter_Battle_Fight(bs);
     return 0;
   }
-  BotBattleUseItems(bs);
-  BotEntityInfo(bs, (_DWORD *)&bs->ms);
+  UseItems(bs);
+  BotInitMoveState(bs, &bs->ms);
   v15 = BotMoveToGoal((bot_movestate_t *)&bs->ms, (bot_goal_t *)(intptr_t)topgoal, v8);
   if ( v15.failure )
   {
@@ -1635,8 +1634,8 @@ int __cdecl AINode_Battle_NBG(bot_state_t *bs)
     bs->nbg_time = 0.0f;
   }
   BotAIBlocked(bs, &v15, 0);
-  sub_10020FE0(bs, BotWS(bs));
-  BotUpdateBattleInventory(bs, bs->enemy);
+  BotInitWeaponState(bs, BotWS(bs));
+  UpdateBattleInventory(bs, bs->enemy);
   BotChooseBestFightWeapon(BotWS(bs));
   if ( (v15.flags & MOVERESULT_MOVEMENTVIEW) != 0 )
   {

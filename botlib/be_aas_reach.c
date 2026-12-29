@@ -1,11 +1,10 @@
 /*
  * be_aas_reach.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10010F60..0x10018C70.
+ * from the Windows gladiator.dll.  DLL extent 0x10010F60..0x10018CD7.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -28,16 +27,6 @@
 #include "l_log.h"
 #include "l_memory.h"
 
-/* STATIC, and the two names were swapped.  Real reaches both of these GOTOFF
- * (0x5d558 / 0x5d55c, past the end of the GOT and inside .bss) with no
- * `R_386_GLOB_DAT` and no .dynsym entry, which is what a file-static looks
- * like under -fPIC; ours exported them, which is a 2-instruction different
- * access form -- the same class as game/'s LEGACY_STATIC case.  The two names
- * were also swapped against the cvars they cache: the variable called
- * `...reachabilitydelay` held LibVar("framereachability") and was used as the
- * per-cycle AREA COUNT, while `...framereachability` held
- * LibVar("reachability_delay") and was used as the millisecond budget.  Names
- * exchanged; behaviour unchanged.  (globwiring.py, 2026-08-16.) */
 /* Q3's local defines, verbatim, as far as Gladiator uses them.  The cognate sites
  * spell the same values; AAS_Reachability_Swim steps +INSIDEUNITS where Q3 steps back.
  * REACHABILITYAREASPERCYCLE is left out: both read framereachability instead. */
@@ -49,8 +38,10 @@
 //area flag used for weapon jumping
 #define AREA_WEAPONJUMP						8192	//valid area to weapon jump to
 
-static libvar_t *libvar_framereachability;  /* LibVar("framereachability", "20") */
-static libvar_t *libvar_reachabilitydelay;  /* LibVar("reachability_delay", "100") */
+/* Static: gladi386.so reaches both GOTOFF and has no .dynsym entry for either.  gcc keeps
+ * this order in .bss; cl.exe orders the two by name instead. */
+static libvar_t *framereachability;  /* areas per call */
+static libvar_t *reachability_delay;  /* time budget of one call, in milliseconds */
 aas_reachabilitynode_t **areareachability;   /* per-area linked-list-head array */
 int reach_ladder; // weak
 int reach_elevator; // weak
@@ -87,6 +78,8 @@ int reach_rampjump;    // weak -- unreferenced in BOTH images
 int reach_strafejump;  // weak -- unreferenced in BOTH images
 int reach_bfgjump;     // weak -- unreferenced in BOTH images
 
+#define AAS_REACHABILITYHEAP_NODES 65536
+
 // gladiator.dll: 10010F60..10010FA3
 // gladi386.so:   0001DAFC..0001DBC0
 /* The reach free-list: 65536 fixed-size nodes, 48 B each with the next-ptr at
@@ -94,8 +87,6 @@ int reach_bfgjump;     // weak -- unreferenced in BOTH images
  * verbatim over typed pointers -- gcc 2.7.2.3 -O6 -funroll-loops unrolls the
  * loop 5x around the i counter, and MSVC6 /O2 eliminates the counter into the
  * byte offset, which is exactly the pair of reference loops. */
-#define AAS_REACHABILITYHEAP_NODES 65536
-
 void AAS_SetupReachabilityHeap(void)
 {
   int i;
@@ -1444,7 +1435,7 @@ int AAS_Reachability_Jump(int area1num, int area2num)
     if (traveltype == TRAVEL_JUMP) cmdmove[2] = libvar_sv_jumpvel->value;
     else cmdmove[2] = 0;
     //
-    move = AAS_ClientMovementPrediction(-1, beststart, PRESENCE_NORMAL, 1, vec3_origin, cmdmove, 3, 30, 0.1,
+    move = AAS_PredictClientMovement(-1, beststart, PRESENCE_NORMAL, 1, vec3_origin, cmdmove, 3, 30, 0.1,
                                       SE_HITGROUND|SE_ENTERWATER|SE_ENTERSLIME|SE_ENTERLAVA|SE_HITGROUNDDAMAGE, 0);
     //if prediction time wasn't enough to fully predict the movement
     if (move.frames >= 30) return 0;
@@ -2289,7 +2280,7 @@ int AAS_SetWeaponJumpAreaFlags()
       {
         if ( !AAS_DropToFloor((float *)origin, (float *)mins, (float *)maxs) )
           botimport.Print(
-            1,
+            PRT_MESSAGE,
             "%s in solid at (%1.1f %1.1f %1.1f)\n",
             classname,
             *(float *)origin,
@@ -2380,7 +2371,7 @@ int __cdecl AAS_Reachability_WeaponJump(int area1num, int area2num)
           VectorScale(dir, speed, cmdmove);
           VectorSet(velocity, 0, 0, zvel);
           //
-          move = AAS_ClientMovementPrediction(-1, areastart, PRESENCE_NORMAL, 1, velocity, cmdmove, 3, 30, 0.1f,
+          move = AAS_PredictClientMovement(-1, areastart, PRESENCE_NORMAL, 1, velocity, cmdmove, 3, 30, 0.1f,
                                                   SE_HITGROUND|SE_ENTERWATER|SE_ENTERSLIME|SE_ENTERLAVA|SE_HITGROUNDDAMAGE, 0);
           //if prediction time wasn't enough to fully predict the movement
           //don't enter slime or lava and don't fall from too high
@@ -2604,24 +2595,24 @@ int AAS_ContinueInitReachability(float time)
   if ( aasworld.numreachabilityareas >= aasworld.numareas )
     return 0;
   /* Through the global, not IDA's `v1`/`v2` aliases: the original re-reads
-   * libvar_framereachability for the `->value` load (`mov eax,[GOT]; fld
+   * framereachability for the `->value` load (`mov eax,[GOT]; fld
    * [eax+0x10]`), and the `double v2` copy is what makes our frame 0x14 against
    * real's 0x10. */
-  if ( !libvar_framereachability )
+  if ( !framereachability )
   {
-    libvar_framereachability = LibVar("framereachability", (char *)"20");
-    if ( libvar_framereachability->value <= 0.0f )
-      libvar_framereachability->value = 15.0f;
+    framereachability = LibVar("framereachability", (char *)"20");
+    if ( framereachability->value <= 0.0f )
+      framereachability->value = 15.0f;
   }
   /* `(int)`, not IDA's `(__int64)`: gladi386.so does the 32-bit `fistp DWORD PTR
    * [esp]` round-to-zero sequence here, and the 64-bit cast costs an 8-byte temp
    * (frame 0x14 vs real's 0x10) plus the QWORD store.  `todo` is an int anyway;
    * MSVC's __ftol leaves the value in eax either way, which is why IDA wrote 64. */
-  todo = aasworld.numreachabilityareas + (int)libvar_framereachability->value;
-  if ( !libvar_reachabilitydelay )
+  todo = aasworld.numreachabilityareas + (int)framereachability->value;
+  if ( !reachability_delay )
   {
     v4 = LibVar("reachability_delay", (char *)"100");
-    libvar_reachabilitydelay = v4;
+    reachability_delay = v4;
     if ( v4->value <= 0.0f )
       v4->value = 200.0f;
   }
@@ -2652,7 +2643,7 @@ int AAS_ContinueInitReachability(float time)
         AAS_Reachability_WeaponJump(i, j);
       }
     }
-    if ( Sys_MilliSeconds() - start_time > (int)libvar_reachabilitydelay->value )
+    if ( Sys_MilliSeconds() - start_time > (int)reachability_delay->value )
       break;
   }
   if ( aasworld.numreachabilityareas >= aasworld.numareas )
@@ -2668,9 +2659,9 @@ int AAS_ContinueInitReachability(float time)
   }
   else
   {
-    if ( aasworld.numreachabilityareas - (int)libvar_framereachability->value <= 1 )
+    if ( aasworld.numreachabilityareas - (int)framereachability->value <= 1 )
       botimport.Print(PRT_MESSAGE, "calculating reachability...\n");
-    if ( aasworld.numreachabilityareas + (int)libvar_framereachability->value >= aasworld.numareas )
+    if ( aasworld.numreachabilityareas + (int)framereachability->value >= aasworld.numareas )
     {
       botimport.Print(PRT_MESSAGE, "\r%6d%%%%", 100);
       botimport.Print(PRT_MESSAGE, "\nplease wait while storing reachability...\n");

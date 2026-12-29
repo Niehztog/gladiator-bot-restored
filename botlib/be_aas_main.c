@@ -1,16 +1,15 @@
 /*
  * be_aas_main.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x1000D7E0..0x1000EE30.
+ * from the Windows gladiator.dll.  DLL extent 0x1000D7E0..0x1000EE81.
  */
 
 #include "botlib_port.h"
-#include <errno.h>  /* the .so's AAS_LoadFiles calls __errno_location; see botlib_port.h */
+#include <errno.h>  /* sub_1000ECD0 uses the global; AAS_LoadMap has a local of that name */
 #ifdef _WIN32
-#include <process.h>  /* _spawnl, which sub_1000E140 starts WinBSPC with */
+#include <process.h>  /* spawnl, which sub_1000E140 starts WinBSPC with */
 #include <direct.h>   /* _getcwd and _chdir, which sub_1000E430 moves the process with */
 #endif
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -38,6 +37,7 @@
 #include "l_libvar.h"
 #include "l_log.h"
 #include "l_memory.h"
+#include "l_unzip.h"
 #include "l_utils.h"
 
 #if BOTLIB_NEED_SIDEBAND
@@ -100,7 +100,7 @@ int __cdecl AAS_IndexFromString(const char *indexname, indexlist_t *list, char *
   for ( i = 0; i < list->numindexes; i++ )
   {
     v5 = list->indexes[i];
-    if ( v5 && !_strcmpi(v5, String2) )
+    if ( v5 && !strcmpi(v5, String2) )
       return i;
   }
   return 0;
@@ -184,7 +184,7 @@ indexlist_t *__cdecl sub_1000DA80(int numindexes, char **names)
 
 // gladiator.dll: 1000DB40..1000DBB0
 // gladi386.so:   00018A20..00018BCE
-void __cdecl sub_1000DB40(indexlist_t *list, int numindexes, char **names)
+void __cdecl AAS_UpdateStringIndex(indexlist_t *list, int numindexes, char **names)
 {
   int i; // ebx
   const char *v5; // edi
@@ -206,7 +206,7 @@ void __cdecl sub_1000DB40(indexlist_t *list, int numindexes, char **names)
 
 // gladiator.dll: 1000DBD0..1000DC03
 // gladi386.so:   00018BD0..00018C11
-int __cdecl sub_1000DBD0(indexlist_t *list)
+void __cdecl AAS_FreeStringIndex(indexlist_t *list)
 {
   int i; // esi
 
@@ -215,19 +215,19 @@ int __cdecl sub_1000DBD0(indexlist_t *list)
     if ( list->indexes[i] )
       FreeMemory(list->indexes[i]);
   }
-  return FreeMemory(list);
+  FreeMemory(list);
 }
 
 // gladiator.dll: 1000DC20..1000DCA0
 // gladi386.so:   00018C14..000199D5
-void __cdecl sub_1000DC20(int a1, char **a2, int a3, char **a4, int a5, char **a6)
+void __cdecl AAS_InitStringIndexes(int a1, char **a2, int a3, char **a4, int a5, char **a6)
 {
   if ( aasworld.modelindex_table )
-    sub_1000DBD0(aasworld.modelindex_table);
+    AAS_FreeStringIndex(aasworld.modelindex_table);
   if ( aasworld.soundindex_table )
-    sub_1000DBD0(aasworld.soundindex_table);
+    AAS_FreeStringIndex(aasworld.soundindex_table);
   if ( aasworld.imageindex_table )
-    sub_1000DBD0(aasworld.imageindex_table);
+    AAS_FreeStringIndex(aasworld.imageindex_table);
   aasworld.modelindex_table = sub_1000DA80(a1, a2);
   aasworld.soundindex_table = sub_1000DA80(a3, a4);
   aasworld.imageindex_table = sub_1000DA80(a5, a6);
@@ -236,18 +236,18 @@ void __cdecl sub_1000DC20(int a1, char **a2, int a3, char **a4, int a5, char **a
 
 // gladiator.dll: 1000DCC0..1000DD6E
 // gladi386.so:   000199D8..0001AE25
-void __cdecl sub_1000DCC0(int a1, char **a2, int a3, char **a4, int a5, char **a6)
+void __cdecl AAS_UpdateStringIndexes(int a1, char **a2, int a3, char **a4, int a5, char **a6)
 {
   if ( aasworld.modelindex_table )
-    sub_1000DB40(aasworld.modelindex_table, a1, a2);
+    AAS_UpdateStringIndex(aasworld.modelindex_table, a1, a2);
   else
     aasworld.modelindex_table = sub_1000DA80(a1, a2);
   if ( aasworld.soundindex_table )
-    sub_1000DB40(aasworld.soundindex_table, a3, a4);
+    AAS_UpdateStringIndex(aasworld.soundindex_table, a3, a4);
   else
     aasworld.soundindex_table = sub_1000DA80(a3, a4);
   if ( aasworld.imageindex_table )
-    sub_1000DB40(aasworld.imageindex_table, a5, a6);
+    AAS_UpdateStringIndex(aasworld.imageindex_table, a5, a6);
   else
     aasworld.imageindex_table = sub_1000DA80(a5, a6);
   aasworld.indexes_loaded = 1;
@@ -258,7 +258,7 @@ void __cdecl sub_1000DCC0(int a1, char **a2, int a3, char **a4, int a5, char **a
 /* Q3's AAS_PresenceTypeBoundingBox.  The Q2 player bbox is 32x32 (-16..16), not Q3's
  * 30x30.  PRESENCE_NORMAL (2) and PRESENCE_CROUCH (4) mean what they mean in Q3: the
  * .aas bbox lump stores 2 with maxs z 32 and 4 with maxs z 4 plus the crouch flag,
- * BotEntityInfo sets PRESENCE_CROUCH only for PMF_DUCKED, and AAS_AreaCrouch calls an
+ * BotInitMoveState sets PRESENCE_CROUCH only for PMF_DUCKED, and AAS_AreaCrouch calls an
  * area without PRESENCE_NORMAL crouch-only.  This function alone maps them the other
  * way round, in both originals (`cmp eax,4` selects row 1): PRESENCE_CROUCH gets the
  * standing box and PRESENCE_NORMAL the crouch box, so a standing bot is tested with
@@ -302,7 +302,7 @@ int AAS_Initialized()
 // gladiator.dll: 1000DF00..1000DF1B
 // gladi386.so:   0001AEFC..0001AF2F
 // Sets aasworld.initialized = 1, then prints "AAS initialized." at level 1.  Called
-// from AAS_ContinueInit's tail.  Returns bi_Print's value; Q3 declares it void.
+// from AAS_ContinueInit's tail.  Returns botimport.Print's value; Q3 declares it void.
 int __cdecl AAS_SetInitialized(void)
 {
   aasworld.initialized = 1;
@@ -348,8 +348,8 @@ int AAS_StartFrame(float time)
 {
   aasworld.time = time;
   AAS_InvalidateEntities();
-  sub_1001CFA0(time);
-  sub_1000D4E0(time);
+  AAS_UpdateSounds(time);
+  AAS_UpdateLights(time);
   AAS_ContinueInit(time);
   aasworld.frameroutingupdates = 0;
   if ( LibVarGetValue("showcacheupdates") != 0.0f )
@@ -367,7 +367,7 @@ int AAS_StartFrame(float time)
     PrintMemoryLabels();
     LibVarSet("memorydump", (char *)"0");
   }
-  return 0;
+  return BLERR_NOERROR;
 }
 
 // gladiator.dll: 1000E120..1000E127
@@ -378,7 +378,7 @@ float AAS_Time()
 }
 
 #ifdef _WIN32  /* ---- winbspc spawn + aasN.zip search: Windows-only ----
-                * The Linux botlib has neither: AAS_LoadFiles loads .aas directly and, on
+                * The Linux botlib has neither: AAS_LoadMap loads .aas directly and, on
                 * failure, just reports "no AAS file available". */
 // gladiator.dll: 1000E140..1000E38A
 // gladi386.so:   absent
@@ -398,7 +398,7 @@ intptr_t __cdecl sub_1000E140(char *Source)
   AppendPathSeperator(FileName, 144 - strlen(FileName));
   strncpy(Arguments, FileName, 0x90u);
   strncat(FileName, "maps", 144 - strlen(FileName));
-  if ( _access(FileName, 4) )
+  if ( access(FileName, 4) )
     FileName[strlen(FileName) - 4] = 0;  /* maps dir not accessible: strip the "maps" just appended */
   else
     AppendPathSeperator(FileName, 144 - strlen(FileName));
@@ -407,9 +407,9 @@ intptr_t __cdecl sub_1000E140(char *Source)
   strncat(Arguments, "winbspc.exe", 144 - strlen(Arguments));
   Log_Write("spawning \"%s\"", Arguments);
   sprintf(Buffer, "bsp2aas(%s,%s);", Destination, FileName);
-  /* The CRT's own _spawnl (0x10052E44 in the DLL), called directly: mode, the
+  /* The CRT's own spawnl (0x10052E44 in the DLL), called directly: mode, the
    * program, argv[0] (the program again), the bsp2aas script, terminator. */
-  result = _spawnl(_P_NOWAIT, Arguments, Arguments, Buffer, NULL);
+  result = spawnl(P_NOWAIT, Arguments, Arguments, Buffer, NULL);
   if ( result < 0 )
     return botimport.Print(PRT_ERROR, "can't execute WinBSPC\n");
   return result;
@@ -424,7 +424,6 @@ int __cdecl sub_1000E430(char *Source)
   int v3; // ebp
   char *v4; // ebx
   int i; // esi
-  int v7; // esi
   /* Each of these buffers is 144 bytes, so the strncpy/strncat bounds of 144
    * cannot overrun. */
   char Destination[144]; // [esp+10h] [ebp-360h] BYREF
@@ -478,21 +477,22 @@ int __cdecl sub_1000E430(char *Source)
         AppendPathSeperator(Destination, 144);
       }
       sprintf(&Destination[strlen(Destination)], "aas%d.zip", i);
-      if ( !_access(Destination, 4) )
+      if ( !access(Destination, 4) )
       {
         Log_Write("searching %s in %s", ArgList, Destination); /* "searching %s in %s" */
-        if ( sub_10041240(Destination, ArgList, 0) )
+        if ( UnzipFile(Destination, ArgList, 0) )
         {
-          v7 = AAS_LoadAASFile(ArgList, 0, 0);
-          errno = v7;
-          if ( errno )
+          errno = AAS_LoadAASFile(ArgList, 0, 0);
+          if ( errno != BLERR_NOERROR )
 #if GLAD_SERVERFIX /* GLAD_SERVERFIX(aaszip-cwd-leak) */
           {
             /* The 1999 exit skips the _chdir(Path) both other exits make, leaving the
              * whole process in basedir\gamedir.  Restore it first; return the saved
              * status, since a failing _chdir would overwrite errno. */
+            int status = errno;
+
             _chdir(Path);
-            return v7;
+            return status;
           }
 #else
             return errno;
@@ -512,33 +512,28 @@ int __cdecl sub_1000E430(char *Source)
   return BLERR_NOAASFILE;
 }
 
-#endif /* _WIN32 — winbspc spawn + aasN.zip search */
-/* ------------------------------------------------------------------------
- * Present in gladi386.so, ABSENT from gladiator.dll.  See the identical note in
- * be_aas_route.c for why these are gated rather than added outright.
- * ------------------------------------------------------------------------ */
-#ifndef _WIN32
-/* F184 @ 0x0001b168, 6 bytes — `mov eax,5; ret`, nothing else.  No callers anywhere in
- * the image and no string, constant or call to identify it by, so there is no name to
- * recover and none is invented: the identifier is the symbol gladi386.so ships.  It
- * sits between AAS_Time (F183) and AAS_LoadFiles (F185) — and it is placed there,
- * not at the end of the TU, because gladi386.so's address order records the
- * original definition order. */
+#else /* !_WIN32 */
+
+/* F184.  The same function on Linux, which has no ZIP library: there is no file to find.  In
+ * gladi386.so nothing calls it, because gcc expanded it in AAS_LoadMap below and keeps a copy
+ * of every global function. */
 // gladiator.dll: absent
 // gladi386.so:   0001B168..0001B16E
-int __cdecl F184(void)
+int __cdecl sub_1000E430(char *Source)
 {
-  return 5;
-} //end of the function F184
+  return BLERR_NOAASFILE;
+}
 
-#endif /* !_WIN32 -- gladi386.so-only */
+#endif /* _WIN32 -- winbspc spawn and aasN.zip search */
 
 // gladiator.dll: 1000E880..1000EBE2
 // gladi386.so:   0001B170..0001B531
-/* Q3 be_aas_main.c's AAS_LoadFiles: record the map name, reset the entity links,
+/* What Q3 calls AAS_LoadFiles.  Gladiator's name is AAS_LoadMap, the one that fits this
+ * function's slot in the DLL's jump table (see .claude/memory/naming.md); Q3 moved it to
+ * the function below, which has another here.  Record the map name, reset the entity links,
  * load the BSP, then the AAS, and print "loaded ...".  Gladiator adds the pak
  * search and the Win32 aasN.zip / winbspc fallbacks. */
-int AAS_LoadFiles(char *mapname)
+int AAS_LoadMap(char *mapname)
 {
   /* Shape read off gladi386.so, and cl.exe produces its own original from it
    * too: the bsp lookup is an if/else whose error arm returns, with the rest
@@ -546,7 +541,13 @@ int AAS_LoadFiles(char *mapname)
    * load-and-return INSIDE the `for`, the give-up path after the loop (IDA's
    * `break` out of a while(1) plus the load afterwards matched neither image
    * -- the .so at OUR-30, the DLL at 522 bytes).  Declaration order is the
-   * .so's frame: aasfile, bspfile, then the file ref. */
+   * .so's frame: aasfile, bspfile, then the file ref.
+   *
+   * `errno` is a local, Q3's `errnum`, as in BotAI_Setup and in the game's bl_main.c.  Where
+   * errno is a macro (MSVC's <stdlib.h>, glibc's <errno.h>) its line declares a function
+   * instead, and the values go to the real errno.  Only the libc5 release, where errno is a
+   * plain variable, shows the local: it keeps the value in a register. */
+  int errno;
   int i;
   char aasfile[144];
   char bspfile[144];
@@ -561,7 +562,7 @@ int AAS_LoadFiles(char *mapname)
   if ( FindQuakeFile(bspfile, &file_ref) )
   {
     errno = AAS_LoadBSPFile(file_ref.path, file_ref.fileofs, file_ref.filelen);
-    if ( errno )
+    if ( errno != BLERR_NOERROR )
       return errno;
     if ( file_ref.filelen )
       botimport.Print(PRT_MESSAGE, "loaded %s\\%s\n", file_ref.path, bspfile);
@@ -585,7 +586,7 @@ int AAS_LoadFiles(char *mapname)
     if ( FindQuakeFile(aasfile, &file_ref) )
     {
       errno = AAS_LoadAASFile(file_ref.path, file_ref.fileofs, file_ref.filelen);
-      if ( errno )
+      if ( errno != BLERR_NOERROR )
         return errno;
       if ( file_ref.fileofs )
         botimport.Print(PRT_MESSAGE, "loaded %s\\%s\n", file_ref.path, aasfile);
@@ -598,15 +599,15 @@ int AAS_LoadFiles(char *mapname)
       return BLERR_NOERROR;
     }
   }
-#ifdef _WIN32
   errno = sub_1000E430(mapname);
-  if ( !errno )
+  if ( errno == BLERR_NOERROR )
     return BLERR_NOERROR;
   if ( LibVarValue("autolaunchbspc", (char *)"0") != 0 )
   {
+#ifdef _WIN32
     sub_1000E140(mapname);
     botimport.Print(
-      5,
+      PRT_EXIT,
       "\n"
       "creating AAS for %s...\n"
       "\n"
@@ -623,37 +624,33 @@ int AAS_LoadFiles(char *mapname)
       mapname,
       mapname,
       mapname);
-  }
 #else
-  /* Faithful Linux give-up path: the Linux botlib has no UNZIP32/ZIP32 windll and
-   * no winbspc spawn, so it never tries the aasN.zip fallback -- it sets errno=5 and
-   * the autolaunchbspc branch only reports that BSPC is a Win32 program. */
-  errno = 5;
-  if ( LibVarValue("autolaunchbspc", (char *)"0") != 0 )
     botimport.Print(PRT_MESSAGE, "the BSPC tool is a Win32 program\n");
 #endif
+  }
   botimport.Print(PRT_FATAL, "no AAS file available\n");
   return BLERR_NOAASFILE;
 }
 
 // gladiator.dll: 1000ECD0..1000ED81
 // gladi386.so:   0001B534..0001B5EB
-/* Q3 be_aas_main.c's AAS_LoadMap, step for step: a NULL map name only refreshes the
- * string indexes, otherwise clear `initialized`, free the routing caches,
- * AAS_LoadFiles, then the link heap, linked entities, reachability and alternative
- * routing.  Gladiator's extra arguments are the model/sound/image index tables. */
-int __cdecl AAS_LoadMap(char *mapname, int a2, char **a3, int a4, char **a5, int a6, char **a7)
+/* Q3's AAS_LoadMap, step for step: a NULL map name only refreshes the string indexes;
+ * otherwise clear `initialized`, free the routing caches, load the files, then the link
+ * heap, linked entities, reachability and alternative routing.  Gladiator's extra
+ * arguments are the model/sound/image index tables.  Its 1999 name is not known: the
+ * DLL's jump table gives AAS_LoadMap to the function above. */
+int __cdecl sub_1000ECD0(char *mapname, int a2, char **a3, int a4, char **a5, int a6, char **a7)
 {
   if ( !mapname )
   {
-    sub_1000DCC0(a2, a3, a4, a5, a6, a7);
+    AAS_UpdateStringIndexes(a2, a3, a4, a5, a6, a7);
     return BLERR_NOERROR;
   }
   aasworld.initialized = 0;
-  sub_1000DC20(a2, a3, a4, a5, a6, a7);
+  AAS_InitStringIndexes(a2, a3, a4, a5, a6, a7);
   AAS_FreeRoutingCaches();
-  errno = AAS_LoadFiles(mapname);
-  if ( errno )
+  errno = AAS_LoadMap(mapname);
+  if ( errno != BLERR_NOERROR )
   {
     aasworld.loaded = 0;
     return errno;
@@ -688,9 +685,9 @@ int __cdecl AAS_Setup(int maxentities, int maxclients)
     FreeMemory(aasentity_bsplinks);
   aasentity_bsplinks = (bsp_link_t **)GetClearedMemory(sizeof(bsp_link_t *) * maxentities);
 #endif
-  sub_1001D260();
+  AAS_SetupSound();
   AAS_InvalidateEntities();
-  return 0;
+  return BLERR_NOERROR;
 }
 
 // gladiator.dll: 1000EE30..1000EE81
@@ -698,7 +695,7 @@ int __cdecl AAS_Setup(int maxentities, int maxclients)
 int AAS_Shutdown()
 {
   AAS_FreeRoutingCaches();
-  sub_1001D290();
+  AAS_ShutdownSound();
   AAS_FreeAASLinkHeap();
   AAS_FreeAASLinkedEntities();
   AAS_DumpAASData();

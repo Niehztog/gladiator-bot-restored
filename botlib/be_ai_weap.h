@@ -4,8 +4,8 @@
 #define BOTLIB_BE_AI_WEAP_H
 
 /* Declarations for what this TU defines — last, so the types above are in scope. */
-extern structdef_t weaponinfo_struct; /* weapon config structdef — defined in botlib_structdefs.c */
-extern structdef_t projectileinfo_struct; /* projectile config structdef — defined in botlib_structdefs.c */
+extern structdef_t weaponinfo_struct; /* weapon config structdef — defined in be_ai_weap.c */
+extern structdef_t projectileinfo_struct; /* projectile config structdef — defined in be_ai_weap.c */
 extern weaponconfig_t *weaponconfig;
 
 void __cdecl BotChooseBestFightWeapon(bot_weaponstate_t *ws);
@@ -16,8 +16,8 @@ int BotSetupWeaponAI();
 void BotShutdownWeaponAI(void);
 weaponconfig_t *LoadWeaponConfig(char *filename);
 _DWORD *__cdecl WeaponWeightIndex(weightconfig_t *wwc, weaponconfig_t *wc);
-int __cdecl sub_100353C0(const char *modelname);
-const char *__cdecl sub_10035430(const char *modelname);
+int __cdecl BotWeaponNumFromModel(const char *modelname);
+const char *__cdecl BotWeaponNameFromModel(const char *modelname);
 weaponinfo_t *__cdecl sub_100354B0(bot_weaponstate_t *ws);
 
 #endif /* BOTLIB_BE_AI_WEAP_H */

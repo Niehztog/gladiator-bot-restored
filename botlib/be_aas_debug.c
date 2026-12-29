@@ -1,11 +1,10 @@
 /*
  * be_aas_debug.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10009860..0x1000A810.
+ * from the Windows gladiator.dll.  DLL extent 0x10009860..0x1000A8D4.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -439,7 +438,7 @@ void __cdecl AAS_ShowReachability(aas_reachability_t *reach)
     VectorNormalize(dir);
     VectorScale(dir, speed, (float *)cmdmove);
     cmdmove[2] = libvar_sv_jumpvel->value;
-    move = AAS_ClientMovementPrediction(-1, reach->start, PRESENCE_NORMAL, 1, vec3_origin, cmdmove, 3, 30, 0.1,
+    move = AAS_PredictClientMovement(-1, reach->start, PRESENCE_NORMAL, 1, vec3_origin, cmdmove, 3, 30, 0.1,
                                         SE_HITGROUND|SE_ENTERWATER|SE_ENTERSLIME|SE_ENTERLAVA|SE_HITGROUNDDAMAGE, 1);
     if ( reach->traveltype == TRAVEL_JUMP )
     {
@@ -459,54 +458,41 @@ void __cdecl AAS_ShowReachability(aas_reachability_t *reach)
     velocity[0] = 0;
     velocity[1] = 0;
     velocity[2] = zvel;
-    move = AAS_ClientMovementPrediction(-1, reach->start, PRESENCE_NORMAL, 1, velocity, cmdmove, 3, 30, 0.1,
+    move = AAS_PredictClientMovement(-1, reach->start, PRESENCE_NORMAL, 1, velocity, cmdmove, 3, 30, 0.1,
                                         SE_HITGROUND|SE_ENTERWATER|SE_ENTERSLIME|SE_ENTERLAVA|SE_HITGROUNDDAMAGE, 1);
   }
 }
-/*
- * Walk one area's reachability list, one entry per call and throttled to 1.5 s per
- * advance, printing each travel type and handing the reach to AAS_ShowReachability.
- * Matches Q3's version: same control flow, same statics, same throttle.
- *
- * Statics in the original DLL: reach @0x10062908 (44 B), lasttime @0x10062934,
- * lastareanum @0x10062938, index @0x1006293c.
- *
- * Reached only via the thunk at 0x10001F87 — see AAS_ShowReachability.
- */
-static int   showreach_reach[11];       /* aas_reachability_t (44 B) */
-static int   showreach_lastareanum;
-static int   showreach_index;
-static float showreach_lasttime;
 
 // gladiator.dll: 1000A810..1000A8D4
 // gladi386.so:   00013E74..00013F57
+/* Walk one area's reachability list, one entry per call and throttled to 1.5 s per
+ * advance, printing each travel type and handing the reach to AAS_ShowReachability.
+ * Q3's text.  The order of the statics is Q3's too, and visible in both images:
+ * cl.exe lays them out backwards behind `reach`, gcc forwards. */
 void __cdecl AAS_ShowReachableAreas(int areanum)
 {
-  int numreach;
-  int firstreach;
-  aas_areasettings_t *as;
+  aas_areasettings_t *settings;
+  static aas_reachability_t reach;
+  static int index, lastareanum;
+  static float lasttime;
 
-  if ( areanum != showreach_lastareanum )
+  if ( areanum != lastareanum )
   {
-    showreach_index = 0;
-    showreach_lastareanum = areanum;
+    index = 0;
+    lastareanum = areanum;
   }
-  as = &aasworld.areasettings[areanum];
-  numreach = as->numreachableareas;
-  if ( !numreach )
+  settings = &aasworld.areasettings[areanum];
+  if ( !settings->numreachableareas )
     return;
-  if ( showreach_index >= numreach )
-    showreach_index = 0;
-  if ( AAS_Time() - showreach_lasttime > 1.5 )
+  if ( index >= settings->numreachableareas )
+    index = 0;
+  if ( AAS_Time() - lasttime > 1.5 )
   {
-    firstreach = as->firstreachablearea;
-    memcpy(showreach_reach,
-            &aasworld.reachability[firstreach + showreach_index],
-            44);
-    showreach_index++;
-    showreach_lasttime = AAS_Time();
-    AAS_PrintTravelType(showreach_reach[9]);                /* reach.traveltype at +36 */
+    memcpy(&reach, &aasworld.reachability[settings->firstreachablearea + index], sizeof(aas_reachability_t));
+    index++;
+    lasttime = AAS_Time();
+    AAS_PrintTravelType(reach.traveltype);
     botimport.Print(PRT_MESSAGE, "\n");
   }
-  AAS_ShowReachability(showreach_reach);
+  AAS_ShowReachability(&reach);
 }

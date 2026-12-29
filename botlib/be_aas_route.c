@@ -1,11 +1,10 @@
 /*
  * be_aas_route.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10018D00..0x1001A610.
+ * from the Windows gladiator.dll.  DLL extent 0x10018D00..0x1001A63B.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -384,7 +383,8 @@ void AAS_FreeRoutingCaches(void)
 /* Sweeps every routing cache older than 15 seconds and frees it -- cluster-area
  * caches first, then the per-area portal caches.  Q3 has no counterpart (it evicts
  * one cache at a time under memory pressure), so there is no name to take; the
- * identifier is the symbol gladi386.so ships.  DEAD in Gladiator.
+ * identifier is the symbol gladi386.so ships, which is not the DLL's either
+ * (asm_matching/msvc6/linknames.h).  DEAD in Gladiator.
  *
  * ONE function in both originals, from one text: the DLL's sub_10019570 calls
  * AAS_FreeRoutingCache, and gladi386.so's F524 calls FreeMemory only because gcc 2.7
@@ -393,11 +393,10 @@ void AAS_FreeRoutingCaches(void)
  * fields (+0x20/+0x24).  External: cl.exe /O2 drops an unreferenced static, and the
  * DLL kept this through /INCREMENTAL.
  *
- * Open PE residual (instruction counts equal): the age test.  gcc's compare() expands
- * its operands in order, so the .so's load of cache->time BEFORE the AAS_Time() call
- * pins `cache->time < AAS_Time() - 15.0`; cl.exe then evaluates the load first too and
- * spills it across the call, where the DLL calls first.  `AAS_Time() - 15.0 >
- * cache->time`, `- 15`, casts, parens and `!(>=)` all lose one side or the other. */
+ * The age test has to go through Q3's inline AAS_RoutingTime().  The .so loads
+ * cache->time before the call and the DLL after it: gcc expands the operands of `<` in
+ * order, while cl.exe evaluates an inlined call first.  With a direct AAS_Time() call
+ * cl.exe loads first as well and spills the value across the call. */
 // gladiator.dll: 10019570..100196AF
 // gladi386.so:   000270E8..0002727B
 void __cdecl F524(void)
@@ -412,7 +411,7 @@ void __cdecl F524(void)
       for ( cache = aasworld.clusterareacache[i][j]; cache; cache = nextcache )
       {
         nextcache = cache->next;
-        if ( cache->time < AAS_Time() - 15.0 )
+        if ( cache->time < AAS_RoutingTime() - 15.0 )
         {
           if ( cache->prev )
             cache->prev->next = cache->next;
@@ -430,7 +429,7 @@ void __cdecl F524(void)
     for ( cache = aasworld.portalcache[i]; cache; cache = nextcache )
     {
       nextcache = cache->next;
-      if ( cache->time < AAS_Time() - 15.0 )
+      if ( cache->time < AAS_RoutingTime() - 15.0 )
       {
         if ( cache->prev )
           cache->prev->next = cache->next;
@@ -444,12 +443,11 @@ void __cdecl F524(void)
   }
 } //end of the function F524
 
-#ifndef _WIN32
-
 /* F525 @ 0x0002727c, 57 bytes.  Appends a routing update to the FIFO that
  * AAS_UpdateAreaRoutingCache / AAS_UpdatePortalRoutingCache drain.  Q3 writes this
- * same sequence INLINE at each enqueue site, so there is no Q3 name to take; the
- * identifier is the symbol gladi386.so ships.
+ * same sequence out at each enqueue site, and so does Gladiator, so nothing calls this;
+ * there is no Q3 name to take, and the identifier is the symbol gladi386.so ships.  The
+ * DLL lacks it because cl.exe drops an `__inline` function without callers.
  *
  * The field offsets settle which struct it is: it guards on +0x1c and writes +0x20
  * then +0x24, which is aas_routingupdate_t's inlist / next / prev — NOT
@@ -461,7 +459,7 @@ void __cdecl F524(void)
  */
 // gladiator.dll: absent
 // gladi386.so:   0002727C..000272B5
-void __cdecl F525(aas_routingupdate_t **updateliststart,
+__inline void __cdecl F525(aas_routingupdate_t **updateliststart,
                   aas_routingupdate_t **updatelistend,
                   aas_routingupdate_t *update)
 {
@@ -476,8 +474,6 @@ void __cdecl F525(aas_routingupdate_t **updateliststart,
   *updatelistend = update;
   update->inlist = 1;
 } //end of the function F525
-
-#endif /* !_WIN32 -- gladi386.so-only */
 
 /* F526 @ 0x000272b8, 83 bytes.  Q3's AAS_GetAreaContentsTravelFlags, minus the
  * DONOTENTER / NOTTEAM / BRIDGE clauses Q3 added later.  The four TFL_ values and
@@ -996,6 +992,8 @@ int __cdecl AAS_RandomGoalArea(int areanum, int travelflags, _DWORD *goalareanum
 
 // gladiator.dll: 1001A610..1001A63B
 // gladi386.so:   00028298..000282E0
+/* The name is Q3's.  The jump table of gladiator.dll shows that it was another one here
+ * (asm_matching/msvc6/linknames.h). */
 int AAS_RoutingInfo()
 {
   botimport.Print(PRT_MESSAGE, "%d area cache updates\n", numareacacheupdates);

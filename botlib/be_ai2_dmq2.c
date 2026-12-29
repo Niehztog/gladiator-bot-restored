@@ -1,11 +1,10 @@
 /*
  * be_ai2_dmq2.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10020ED0..0x10028C30.
+ * from the Windows gladiator.dll.  DLL extent 0x10020ED0..0x10028E81.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -63,8 +62,8 @@ libvar_t *dmflags; /* libvar handle */
 libvar_t *nochat; /* libvar handle */
 libvar_t *fastchat; /* libvar handle */
 libvar_t *assimilation; /* libvar handle */
-int modelindex3_flag1; // weak
 libvar_t *teamplay_shell; /* libvar handle */
+int modelindex3_flag1; // weak
 int modelindex3_flag2; // weak
 int modelindex_tech4; // weak
 int modelindex_tech3; // weak
@@ -73,49 +72,33 @@ int modelindex_tech1; // weak
 
 // gladiator.dll: 10020ED0..10020F9F
 // gladi386.so:   0002BA08..0002BAD3
-void __cdecl BotEntityInfo(bot_state_t *bs, _DWORD *info)
+void __cdecl BotInitMoveState(bot_state_t *bs, bot_movestate_t *ms)
 {
-
-  unsigned int v3; // edx
-  unsigned int v4; // edx
-  unsigned int v5; // edx
-
-  *info = (*(int *)&bs->snapshot.origin[0]);
-  info[1] = (*(int *)&bs->snapshot.origin[1]);
-  info[2] = (*(int *)&bs->snapshot.origin[2]);
-  info[3] = (*(int *)&bs->snapshot.velocity[0]);
-  info[4] = (*(int *)&bs->snapshot.velocity[1]);
-  info[5] = (*(int *)&bs->snapshot.velocity[2]);
-  info[6] = (*(int *)&bs->snapshot.viewoffset[0]);
-  info[7] = (*(int *)&bs->snapshot.viewoffset[1]);
-  info[8] = (*(int *)&bs->snapshot.viewoffset[2]);
-  info[9] = bs->entitynum;
-  info[10] = bs->client;
-  info[11] = *(int *)&bs->thinktime;
-  v3 = info[24] & ~MFL_ONGROUND;
-  info[24] = v3;
-  if ( (bs->snapshot.pm_flags & PMF_ON_GROUND) != 0 )
-    info[24] = v3 | MFL_ONGROUND;
-  v4 = info[24] & ~MFL_TELEPORTED;
-  info[24] = v4;
-  if ( (bs->snapshot.pm_flags & PMF_TIME_TELEPORT) != 0 && bs->snapshot.pm_time > 0 )
-    info[24] = v4 | MFL_TELEPORTED;
-  v5 = info[24] & ~MFL_WATERJUMP;
-  info[24] = v5;
-  if ( (bs->snapshot.pm_flags & PMF_TIME_WATERJUMP) != 0 && bs->snapshot.pm_time > 0 )
-    info[24] = v5 | MFL_WATERJUMP;
-  if ( (bs->snapshot.pm_flags & PMF_DUCKED) != 0 )
-    info[12] = PRESENCE_CROUCH;
+  VectorCopy(bs->snapshot.origin, ms->origin);
+  VectorCopy(bs->snapshot.velocity, ms->velocity);
+  VectorCopy(bs->snapshot.viewoffset, ms->viewoffset);
+  ms->entitynum = bs->entitynum;
+  ms->client = bs->client;
+  ms->thinktime = bs->thinktime;
+  ms->moveflags &= ~MFL_ONGROUND;
+  if ( bs->snapshot.pm_flags & PMF_ON_GROUND )
+    ms->moveflags |= MFL_ONGROUND;
+  ms->moveflags &= ~MFL_TELEPORTED;
+  if ( (bs->snapshot.pm_flags & PMF_TIME_TELEPORT) && bs->snapshot.pm_time > 0 )
+    ms->moveflags |= MFL_TELEPORTED;
+  ms->moveflags &= ~MFL_WATERJUMP;
+  if ( (bs->snapshot.pm_flags & PMF_TIME_WATERJUMP) && bs->snapshot.pm_time > 0 )
+    ms->moveflags |= MFL_WATERJUMP;
+  if ( bs->snapshot.pm_flags & PMF_DUCKED )
+    ms->presencetype = PRESENCE_CROUCH;
   else
-    info[12] = PRESENCE_NORMAL;
-  info[13] = *(int *)&bs->viewangles[0];
-  info[14] = *(int *)&bs->viewangles[1];
-  info[15] = *(int *)&bs->viewangles[2];
+    ms->presencetype = PRESENCE_NORMAL;
+  VectorCopy(bs->viewangles, ms->viewangles);
 }
 
 // gladiator.dll: 10020FE0..10021008
 // gladi386.so:   0002BAD4..0002BB0A
-char *__cdecl sub_10020FE0(bot_state_t *bs, bot_weaponstate_t *ws)
+char *__cdecl BotInitWeaponState(bot_state_t *bs, bot_weaponstate_t *ws)
 {
 
   char *result; // eax
@@ -129,7 +112,7 @@ char *__cdecl sub_10020FE0(bot_state_t *bs, bot_weaponstate_t *ws)
 
 // gladiator.dll: 10021020..1002120B
 // gladi386.so:   0002BB0C..0002BD98
-void __cdecl BotUpdateInventory(bot_state_t *bs)
+void __cdecl UpdateInventory(bot_state_t *bs)
 {
   int *inventory;
   short *stats;
@@ -141,13 +124,13 @@ void __cdecl BotUpdateInventory(bot_state_t *bs)
   if ( stats[STAT_TIMER_ICON] )
   {
     name = AAS_ImageFromIndex(stats[STAT_TIMER_ICON]);
-    if ( !_strcmpi(name, "p_quad") )
+    if ( !strcmpi(name, "p_quad") )
       bs->quad_endtime = AAS_Time() + (float)stats[STAT_TIMER];
-    else if ( !_strcmpi(name, "p_invulnerability") )
+    else if ( !strcmpi(name, "p_invulnerability") )
       bs->invulnerability_endtime = AAS_Time() + (float)stats[STAT_TIMER];
-    else if ( !_strcmpi(name, "p_rebreather") )
+    else if ( !strcmpi(name, "p_rebreather") )
       bs->rebreather_endtime = AAS_Time() + (float)stats[STAT_TIMER];
-    else if ( !_strcmpi(name, "p_envirosuit") )
+    else if ( !strcmpi(name, "p_envirosuit") )
       bs->enviro_endtime = AAS_Time() + (float)stats[STAT_TIMER];
   }
   inventory[USING_QUAD] = bs->quad_endtime - AAS_Time();
@@ -165,7 +148,7 @@ void __cdecl BotUpdateInventory(bot_state_t *bs)
   if ( stats[STAT_ARMOR_ICON] )
   {
     name = AAS_ImageFromIndex(stats[STAT_ARMOR_ICON]);
-    if ( !_strcmpi(name, "i_powershield") )
+    if ( !strcmpi(name, "i_powershield") )
       bs->powerscreen_seen_time = AAS_Time();
     if ( bs->powerscreen_seen_time > AAS_Time() - 0.9 )
     {
@@ -182,7 +165,7 @@ void __cdecl BotUpdateInventory(bot_state_t *bs)
 
 // gladiator.dll: 10021290..10021427
 // gladi386.so:   0002BD98..0002C01B
-void __cdecl BotUpdateBattleInventory(bot_state_t *bs, int enemy)
+void __cdecl UpdateBattleInventory(bot_state_t *bs, int enemy)
 {
 
   vec3_t dir; // [esp+8h] [ebp-88h] BYREF
@@ -303,7 +286,7 @@ int __cdecl sub_100214E0(bot_state_t *p)
 
 // gladiator.dll: 10021500..100215A4
 // gladi386.so:   0002C028..0002C0DB
-void __cdecl BotBattleUseItems(bot_state_t *bs)
+void __cdecl UseItems(bot_state_t *bs)
 {
   if ( bs->inventory[INVENTORY_SILENCER] > 0 )
     EA_UseItem(bs->client, "Silencer");
@@ -332,7 +315,7 @@ void __cdecl sub_100215E0(bot_state_t *bs)
 
 // gladiator.dll: 10021650..10021690
 // gladi386.so:   0002C13C..0002C18C
-int __cdecl BotCTFCarryingFlag(bot_state_t *bs)
+int __cdecl CTFCarryingFlag(bot_state_t *bs)
 {
   if ( ctf->value == 0.0f )
     return 0;
@@ -365,7 +348,7 @@ BOOL __cdecl BotIsObserver(bot_state_t *bs)
 
 // gladiator.dll: 100216F0..100216FE
 // gladi386.so:   0002C1B8..0002C1C9
-BOOL __cdecl BotIntermission(bot_state_t *bs)
+BOOL __cdecl Intermission(bot_state_t *bs)
 {
   return bs->snapshot.pm_type == PM_FREEZE;
 }
@@ -514,7 +497,7 @@ bot_waypoint_t *__cdecl BotFindWayPoint(bot_waypoint_t *waypoints, char *name)
 
   for ( wp = waypoints; wp; wp = wp->next )
   {
-    if ( !_strcmpi(wp->name, name) )
+    if ( !strcmpi(wp->name, name) )
       return wp;
   }
   return NULL;
@@ -848,7 +831,7 @@ float __cdecl BotAggression(bot_state_t *bs)
 // gladi386.so:   0002D0F4..0002D173
 BOOL __cdecl BotWantsToRetreat(int *bs)
 {
-  if ( BotCTFCarryingFlag(bs) )
+  if ( CTFCarryingFlag(bs) )
     return 1;
   if ( bs[1065] == 4 )
     return 1;
@@ -968,7 +951,7 @@ bot_moveresult_t __cdecl BotAttackMove(bot_state_t *bs, int tfl)
     VectorCopy(bs->lastenemyorigin, goal.origin);
     VectorSet(goal.mins, -8, -8, -8);
     VectorSet(goal.maxs, 8, 8, 8);
-    BotEntityInfo(bs, (_DWORD *)&bs->ms);
+    BotInitMoveState(bs, &bs->ms);
     return BotMoveToGoal((bot_movestate_t *)&bs->ms, &goal, tfl);
   }
   memset(&moveresult, 0, sizeof(bot_moveresult_t));
@@ -981,7 +964,7 @@ bot_moveresult_t __cdecl BotAttackMove(bot_state_t *bs, int tfl)
   croucher = Characteristic_BFloat(BotCharacter(bs), CHARACTERISTIC_CROUCHER, 0, 1);
   if ( attack_skill < 0.2 )
     return moveresult;
-  BotEntityInfo(bs, (_DWORD *)&bs->ms);
+  BotInitMoveState(bs, &bs->ms);
   entinfo = AAS_EntityInfo(bs->enemy);
   VectorSubtract(entinfo.origin, bs->origin, forward);
   dist = VectorLength(forward);
@@ -1105,7 +1088,7 @@ BOOL __cdecl BotSameTeam(bot_state_t *bs, int entnum)
   }
   else if ( teamplay->value != 0.0f )
   {
-    if ( !_strcmpi(ClientSkin(bs->client), ClientSkin(entinfo.number - 1)) )
+    if ( !strcmpi(ClientSkin(bs->client), ClientSkin(entinfo.number - 1)) )
       return 1;
     return 0;
   }
@@ -1117,7 +1100,7 @@ BOOL __cdecl BotSameTeam(bot_state_t *bs, int entnum)
     team2 = strchr(ClientSkin(entinfo.number - 1), '/');
     if ( !team2 )
       team2 = ClientSkin(entinfo.number - 1);
-    if ( !_strcmpi(team1, team2) )
+    if ( !strcmpi(team1, team2) )
       return 1;
   }
   else if ( (int)dmflags->value & DF_MODELTEAMS )
@@ -1143,7 +1126,7 @@ BOOL __cdecl BotSameTeam(bot_state_t *bs, int entnum)
 
 // gladiator.dll: 100238F0..10023949
 // gladi386.so:   0002E160..0002E1DD
-int __cdecl BotNumTeamMates(bot_state_t *bs)
+int __cdecl NumPlayersOnSameTeam(bot_state_t *bs)
 {
   int numplayers; // ebp
   int i; // esi
@@ -1196,7 +1179,7 @@ int __cdecl BotFindEnemy(bot_state_t *bs)
     else
       fov = 360 - (270 - (dist > 810 ? 810 : dist) / 3);
     Vector2Angles(dir, angles);
-    if ( !InFieldOfVision(bs->viewangles, fov, angles) )
+    if ( !AAS_InFieldOfVision(bs->viewangles, fov, angles) )
       continue;
     //if on the same team
     if ( BotSameTeam(bs, ents[i]) )
@@ -1211,10 +1194,10 @@ int __cdecl BotFindEnemy(bot_state_t *bs)
         VectorSubtract(bs->origin, entinfo.origin, dir);
         Vector2Angles(dir, angles);
         //if the bot isn't in the fov of the enemy
-        if ( !InFieldOfVision(entinfo.angles, 160, angles) )
+        if ( !AAS_InFieldOfVision(entinfo.angles, 160, angles) )
         {
           //update some stuff for this enemy
-          BotUpdateBattleInventory(bs, ents[i]);
+          UpdateBattleInventory(bs, ents[i]);
           //if the bot doesn't really want to fight
           if ( BotWantsToRetreat((int *)bs) )
             continue;
@@ -1258,7 +1241,7 @@ void BotAimAtEnemy(bot_state_t *bs)
       aim_accuracy = 0.0001f;
     //get the weapon information
     wi = sub_100354B0(BotWS(bs));
-    if ( !_strcmpi(wi->name, "Rocket Launcher") )
+    if ( !strcmpi(wi->name, "Rocket Launcher") )
       aim_accuracy = sqrt(aim_accuracy);
     //get the enemy entity information
     entinfo = AAS_EntityInfo(bs->enemy);
@@ -1341,7 +1324,7 @@ void BotAimAtEnemy(bot_state_t *bs)
     //get aim direction
     VectorSubtract(bestorigin, bs->eye, dir);
     //add some random stuff to the aim direction
-    if ( !_strcmpi(wi->name, "Railgun") )
+    if ( !strcmpi(wi->name, "Railgun") )
     {
       VectorNormalize(dir);
       for ( i = 0; i < 3; i++ )
@@ -1418,7 +1401,7 @@ void BotCheckAttack(bot_state_t *bs)
         fov = 120.0f;
       else
         fov = 50.0f;
-      if ( BotEntityVisible(bs->entitynum, bs->eye, bs->viewangles, fov, bs->enemy) )
+      if ( AAS_EntityVisible(bs->entitynum, bs->eye, bs->viewangles, fov, bs->enemy) )
       {
         wi = sub_100354B0(BotWS(bs));
         if ( wi )
@@ -1543,19 +1526,19 @@ bsp_entity_t *__cdecl BotEntityToActivate(int entitynum)
       }
       targetname[++i] = AAS_ValueForBSPEpairKey(ent, "targetname");
       cur_entities[i] = entities;
-      continue;
     }
-    if ( !strcmp(classname, "func_button") )
+    else if ( !strcmp(classname, "func_button") )
       return ent;
-    if ( !strcmp(classname, "trigger_multiple") )
+    else if ( !strcmp(classname, "trigger_multiple") )
       return ent;
-    if ( !strcmp(classname, "trigger_once") )
+    else if ( !strcmp(classname, "trigger_once") )
       return ent;
-    if ( !strcmp(classname, "func_door_rotating") )
+    else if ( !strcmp(classname, "func_door_rotating") )
       return ent;
-    if ( !strcmp(classname, "trigger_key") )
+    else if ( !strcmp(classname, "trigger_key") )
       return NULL;
-    i--;
+    else
+      i--;
   }
   botimport.Print(PRT_ERROR, "BotEntityToActivate: unkown activator with classname \"%s\"\n", classname);
   return NULL;
@@ -1563,11 +1546,11 @@ bsp_entity_t *__cdecl BotEntityToActivate(int entitynum)
 
 /* G_SetMovedir's four direction constants, 12 bytes each, in the original .data
  * order — the same order and values as game/g_utils.c:342-345, from which
- * BotSetMovedir was copied.  Non-static in Mr. Elusive's sources, so all four
+ * G_SetMovedir was copied.  Non-static in Mr. Elusive's sources, so all four
  * survive by name in gladi386.so's .dynsym, each a 12-byte OBJECT, confirming
  * float[3] rather than three separate scalars.
  *
- * Defined HERE, directly above BotSetMovedir, as in Q3's ai_dmq3.c: gladi386.so's
+ * Defined HERE, directly above G_SetMovedir, as in Q3's ai_dmq3.c: gladi386.so's
  * .dynsym, which lists each global where its TU first mentions it, has all four after
  * BotEntityToActivate and `entities` -- not at the top of the file. */
 float VEC_UP[3]       = { 0.0f, -1.0f,  0.0f };
@@ -1577,7 +1560,7 @@ float MOVEDIR_DOWN[3] = { 0.0f,  0.0f, -1.0f };
 
 // gladiator.dll: 10024FD0..1002504D
 // gladi386.so:   0002F540..0002F5E2
-void __cdecl BotSetMovedir(float *angles, float *movedir)
+void __cdecl G_SetMovedir(float *angles, float *movedir)
 {
   if ( VectorCompare(angles, VEC_UP) )
   {
@@ -1635,14 +1618,10 @@ void __cdecl sub_10025070(void)
 
   do
   {
-    /* Do NOT remove the two (const char *) casts below, even though they trip
-     * -Wdiscarded-qualifiers and are codegen-neutral here: dropping them perturbs
-     * MSVC6's whole-TU scheduler enough to flip a tie-break in PC_ReadDefineParms and
-     * cost that function its byte-match. */
-    classname = (const char *)AAS_ValueForBSPEpairKey(ent, "classname");
+    classname = AAS_ValueForBSPEpairKey(ent, "classname");
     if ( !strcmp(classname, "func_button") )
     {
-      model_str = (const char *)AAS_ValueForBSPEpairKey(ent, "model");
+      model_str = AAS_ValueForBSPEpairKey(ent, "model");
       modelnum  = AAS_IndexFromModel(model_str);
       if ( !modelnum )
         modelnum = atoi(model_str + 1);
@@ -1653,7 +1632,7 @@ void __cdecl sub_10025070(void)
       lip = AAS_FloatForBSPEpairKey(ent, "lip");
       if (!lip) lip = 4;
       VectorSet(angles, 0, AAS_FloatForBSPEpairKey(ent, "angle"), 0);
-      BotSetMovedir(angles, movedir);
+      G_SetMovedir(angles, movedir);
 
       VectorSubtract(maxs, mins, size);
       VectorAdd(mins, maxs, origin);
@@ -1760,7 +1739,7 @@ void __cdecl BotAIBlocked(bot_state_t *bs, bot_moveresult_t *moveresult, int act
       lip = AAS_FloatForBSPEpairKey(ent, "lip");
       if (!lip) lip = 4;
       VectorSet(angles, 0, AAS_FloatForBSPEpairKey(ent, "angle"), 0);
-      BotSetMovedir(angles, movedir);
+      G_SetMovedir(angles, movedir);
       VectorSubtract(maxs, mins, size);
       VectorAdd(mins, maxs, origin);
       VectorScale(origin, 0.5, origin);
@@ -1912,12 +1891,12 @@ void __cdecl sub_100262C0(bot_state_t *bs, bot_goal_t *a2)
 
 // gladiator.dll: 100263D0..10026414
 // gladi386.so:   000309C4..00030A41
-void __cdecl BotCTFRetreatGoals(bot_state_t *bs)
+void __cdecl BotRetreatCTFGoals(bot_state_t *bs)
 {
 
   float v1; // st7
 
-  if ( BotCTFCarryingFlag(bs) )
+  if ( CTFCarryingFlag(bs) )
   {
     if ( bs->ltgtype != 5 )
     {
@@ -1931,13 +1910,13 @@ void __cdecl BotCTFRetreatGoals(bot_state_t *bs)
 
 // gladiator.dll: 10026440..10026604
 // gladi386.so:   00030A44..00030CBF
-void __cdecl BotCTFSeekGoals(bot_state_t *bs)
+void __cdecl BotSeekCTFGoals(bot_state_t *bs)
 {
 
   int v3; // eax
   float rnd;
 
-  if ( BotCTFCarryingFlag(bs) )
+  if ( CTFCarryingFlag(bs) )
   {
     if ( bs->ltgtype != 5 )
     {
@@ -2003,7 +1982,7 @@ BOOL __cdecl BotGetItemTeamGoal(char *goalname, bot_goal_t *goal)
    * though a positive first result returns immediately. */
   do
   {
-    i = BotGetLevelItemGoal(i, goalname, goal);
+    i = GetLevelItemGoal(i, goalname, goal);
     if ( i > 0 )
       return 1;
   }
@@ -2034,7 +2013,7 @@ float __cdecl BotGetTime(bot_match_t *match)
 {
   float v1; // st7
   float t; // [esp+0h] [ebp-18Ch]
-  /* One bot_match_t (240 B), filled by BotFindMatch — see chat_state.h. */
+  /* One bot_match_t (240 B), filled by BotFindMatch. */
   bot_match_t timematch; // [esp+9Ch] [ebp-F0h] BYREF
   char timestring[152]; // [esp+4h] [ebp-188h] BYREF
 
@@ -2069,7 +2048,7 @@ int __cdecl FindClientByName(char *name)
 
   for ( i = 0; i < botlibglobals.num_clients; i++ )
   {
-    if ( !_strcmpi(clientsettings[i].netname, name) )
+    if ( !strcmpi(clientsettings[i].netname, name) )
       return i;
   }
   for ( i = 0; i < botlibglobals.num_clients; i++ )
@@ -2089,7 +2068,7 @@ int __cdecl BotGetPatrolWaypoints(bot_state_t *bs, bot_match_t *match)
   bot_waypoint_t *newwp; // eax (newly-allocated node)
   bot_waypoint_t *wp; // ecx (tail walker)
   char Destination[152]; // [esp+48h] [ebp-188h] BYREF
-  /* One bot_match_t (240 B), filled by BotFindMatch — see chat_state.h. */
+  /* One bot_match_t (240 B), filled by BotFindMatch. */
   bot_match_t keyareamatch; // [esp+E0h] [ebp-F0h] BYREF
   bot_goal_t goal; // [esp+10h] [ebp-1C0h] BYREF — parsed goal for current keypoint name
 
@@ -2175,7 +2154,7 @@ int __cdecl BotAddressedToBot(bot_state_t *bs, bot_match_t *match)
   char addressedto[152]; // [esp+A8h] [ebp-220h] BYREF
   char netname[152]; // [esp+230h] [ebp-98h] BYREF
   char name[152]; // [esp+10h] [ebp-2B8h] BYREF
-  /* One bot_match_t (240 B), filled by BotFindMatch — see chat_state.h. */
+  /* One bot_match_t (240 B), filled by BotFindMatch. */
   bot_match_t addresseematch; // [esp+140h] [ebp-188h] BYREF
 
   BotMatchVariable(match, NETNAME, netname);
@@ -2219,7 +2198,7 @@ int __cdecl BotAddressedToBot(bot_state_t *bs, bot_match_t *match)
   else
   {
     v5 = random();
-    if ( 1.0f / (float)(BotNumTeamMates(bs) - 1) < v5 )
+    if ( 1.0f / (float)(NumPlayersOnSameTeam(bs) - 1) < v5 )
       return 0;
   }
   return 1;
@@ -2453,7 +2432,7 @@ int __cdecl BotMatchMessage(bot_state_t *bs, char *message)
           areanum = AAS_PointAreaNum(entinfo.origin);
           if ( areanum )
           {
-            if ( AAS_AreaReachability(areanum) && BotEntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360.0, client) )
+            if ( AAS_AreaReachability(areanum) && AAS_EntityVisible(bs->entitynum, bs->eye, bs->viewangles, 360.0, client) )
             {
               bs->teamgoal.entitynum = client;
               bs->teamgoal.areanum = areanum;
@@ -2630,7 +2609,7 @@ int __cdecl BotMatchMessage(bot_state_t *bs, char *message)
       }
       if ( v50 < 0 )
         break;
-      if ( _strcmpi(bs->formation_teammate, ClientName(v50)) )
+      if ( strcmpi(bs->formation_teammate, ClientName(v50)) )
         break;
       bs->formation_teammate[0] = '\0';
       break;
@@ -2651,7 +2630,7 @@ int __cdecl BotMatchMessage(bot_state_t *bs, char *message)
                          (char *)0);
           break;
         case 3:
-          BotInitialChat(&bs->chatstate, "defending", BotGoalName(bs->teamgoal.number), (char *)0);
+          BotInitialChat(&bs->chatstate, "defending", GoalName(bs->teamgoal.number), (char *)0);
           break;
         case 6:
           BotInitialChat(&bs->chatstate, "camping", (char *)0);
@@ -2756,7 +2735,7 @@ void __cdecl BotCheckConsoleMessages(bot_state_t *bs)
 
 // gladiator.dll: 100289A0..10028A15
 // gladi386.so:   000330B8..0003312C
-void __cdecl sub_100289A0(bot_state_t *bs, float a2)
+void __cdecl BotPreAI(bot_state_t *bs, float a2)
 {
   bs->ltime += a2;
   bs->thinktime = a2;
@@ -2767,7 +2746,7 @@ void __cdecl sub_100289A0(bot_state_t *bs, float a2)
 
 // gladiator.dll: 10028A40..10028A56
 // gladi386.so:   0003312C..00033150
-int __cdecl sub_10028A40(bot_state_t *bs, float a2)
+int __cdecl BotPostAI(bot_state_t *bs, float a2)
 {
   return ((int (__cdecl *)(int, float))EA_EndRegular)(bs->client, a2);
 }
@@ -2778,7 +2757,7 @@ int BotDeathmatchAI(bot_state_t *bs, float thinktime)
 {
   int i; // edi
 
-  sub_100289A0(bs, thinktime);
+  BotPreAI(bs, thinktime);
   if ( mapchange && AAS_Initialized() )
     mapchange = 0;
   if ( bs->inuse_marker )
@@ -2794,7 +2773,7 @@ int BotDeathmatchAI(bot_state_t *bs, float thinktime)
     }
     bs->inuse_marker = 0;
   }
-  BotUpdateInventory(bs);
+  UpdateInventory(bs);
   BotCheckConsoleMessages(bs);
   if ( !BotAINode(bs) )
     AIEnter_Seek_LTG(bs);
@@ -2816,7 +2795,7 @@ int BotDeathmatchAI(bot_state_t *bs, float thinktime)
     BotDumpNodeSwitches(bs);
   }
   if ( *(_DWORD *)bs )
-    return sub_10028A40(bs, thinktime);
+    return BotPostAI(bs, thinktime);
 }
 
 // gladiator.dll: 10028C30..10028DF7
@@ -2837,9 +2816,9 @@ void BotSetupDeathmatchAI()
   assimilation = LibVar("assimilation", (char *)"0");
   if ( ctf->value != 0.0f )
   {
-    if ( BotGetLevelItemGoal(-1, "Red Flag", &ctf_flag1) < 0 )
+    if ( GetLevelItemGoal(-1, "Red Flag", &ctf_flag1) < 0 )
       botimport.Print(PRT_WARNING, "CTF without Red Flag\n");
-    if ( BotGetLevelItemGoal(-1, "Blue Flag", &ctf_flag2) < 0 )
+    if ( GetLevelItemGoal(-1, "Blue Flag", &ctf_flag2) < 0 )
       botimport.Print(PRT_WARNING, "CTF without Blue Flag\n");
     modelindex3_flag1 = AAS_IndexFromModel("players/male/flag1.md2");
     modelindex3_flag2 = AAS_IndexFromModel("players/male/flag2.md2");

@@ -1,11 +1,10 @@
 /*
  * be_ai2_main.c — Gladiator Bot v0.96 botlib (Mr. Elusive, 1999), reconstructed
- * from the Windows gladiator.dll.  DLL extent 0x10028E80..0x10029DA0.
+ * from the Windows gladiator.dll.  DLL extent 0x10028EA0..0x10029DED.
  */
 
 #include "botlib_port.h"
 #include "l_libvar.h"
-#undef VectorNegate
 #include "be_ea.h"
 #include "q2files.h"
 #include "aasfile.h"
@@ -37,7 +36,7 @@
 #include "syn.h"				//synonyms
 #include "match.h"				//string matching types and vars
 
-int numbots; /* active-bot count, ++/-- in BotSetupClient/BotShutdownClient, returned by
+int numbots; /* active-bot count, ++/-- in BotAI_SetupClient/BotAI_ShutdownClient, returned by
                 NumBots(); name recovered from the tourney-2.5 Linux gladi386.so .dynsym */
 bsp_entity_t *entities; // BSP entity list head (parsed by AAS_ParseBSPEntities)
 
@@ -231,32 +230,32 @@ void __cdecl BotChangeViewAngles(bot_state_t *bs, float thinktime)
 
 // gladiator.dll: 100292E0..10029309
 // gladi386.so:   000379F4..00037A34
-void sub_100292E0()
+void BotAIRegularUpdate()
 {
   if ( regularupdate_time < AAS_Time() )
   {
-    BotUpdateEntityItems();
+    UpdateEntityItems();
     regularupdate_time = AAS_Time() + 1.0f;
   }
 }
 
 // gladiator.dll: 10029320..10029375
 // gladi386.so:   00037A34..00037AD6
-int Export_BotAIFrame(int a1, float a2)
+int BotAI(int client, float thinktime)
 {
   bot_state_t *bs;
 
   if ( !AAS_Initialized() )
     return BLERR_NOERROR;
 
-  bs = &botstates[a1];
+  bs = &botstates[client];
   if ( !bs->inuse )
   {
-    botimport.Print(PRT_FATAL, "client %d hasn't been setup\n", a1);
+    botimport.Print(PRT_FATAL, "client %d hasn't been setup\n", client);
     return BLERR_AICLIENTNOTSETUP;
   }
-  BotDeathmatchAI(bs, a2);
-  sub_100292E0();
+  BotDeathmatchAI(bs, thinktime);
+  BotAIRegularUpdate();
   return BLERR_NOERROR;
 }
 
@@ -294,7 +293,7 @@ void sub_100293A0(bot_state_t *bs)
 
 // gladiator.dll: 10029480..10029614
 // gladi386.so:   00037BA8..00037DD1
-int __cdecl BotSetupClient(int a1, char *Source)
+int __cdecl BotAI_SetupClient(int a1, char *Source)
 {
   bot_state_t *bs;
   bot_character_t *char_handle;
@@ -361,7 +360,7 @@ int __cdecl BotSetupClient(int a1, char *Source)
 
 // gladiator.dll: 10029690..10029767
 // gladi386.so:   00037DD4..00037ECA
-int __cdecl BotShutdownClient(int a1)
+int __cdecl BotAI_ShutdownClient(int a1)
 {
   bot_state_t *bs;
 
@@ -380,7 +379,7 @@ int __cdecl BotShutdownClient(int a1)
   if ( BotWS(bs) ) { FreeMemory(BotWS(bs)); BotWS(bs) = 0; }
 #endif
   BotFreeItemWeights(&bs->goalstate);
-  sub_1002A590(BotCharacter(bs));
+  BotFreeCharacter(BotCharacter(bs));
 #if BOTLIB_NEED_SIDEBAND
   /* 64-bit only: on 32-bit the character is the inline slot the memset below clears. */
   BotCharacter(bs) = 0;
@@ -397,7 +396,7 @@ int __cdecl BotShutdownClient(int a1)
 
 // gladiator.dll: 100297B0..10029842
 // gladi386.so:   00037ECC..00037F9D
-int __cdecl BotMoveClient(int a1, int a2)
+int __cdecl BotAI_MoveClient(int a1, int a2)
 {
   if ( !botstates[a1].inuse )
   {
@@ -415,7 +414,7 @@ int __cdecl BotMoveClient(int a1, int a2)
 #if GLAD_SERVERFIX /* GLAD_SERVERFIX(bot-move-stale-clientnum) */
   /* The copy keeps the old slot's client and entity numbers, so the moved bot would
    * go on submitting its input for the slot it left (EA_EndRegular(bs->client)) and
-   * take that slot's entity for itself.  Renumber it as BotSetupClient numbers a new
+   * take that slot's entity for itself.  Renumber it as BotAI_SetupClient numbers a new
    * bot; the movestate and weapon state copy both from here every frame. */
   botstates[a2].client = a2;
   botstates[a2].entitynum = a2 + 1;
@@ -426,7 +425,7 @@ int __cdecl BotMoveClient(int a1, int a2)
    * side-band array that neither can reach, so move it and clear the source the way
    * the memset would.  Without the move the bot runs with no character; without the
    * clear, the next bot set up in slot a1 reuses this one's weapon state (see
-   * BotSetupClient) and the two free it twice. */
+   * BotAI_SetupClient) and the two free it twice. */
   {
     bot_state_t *from = &botstates[a1];
     bot_state_t *to = &botstates[a2];
@@ -458,7 +457,7 @@ int __cdecl BotMoveClient(int a1, int a2)
 
 // gladiator.dll: 10029880..100298F1
 // gladi386.so:   00037FA0..0003807E
-int __cdecl BotUpdateClient(int a1, const void *a2)
+int __cdecl BotAI_UpdateClient(int a1, const void *a2)
 {
   bot_state_t *v2; // eax
   int v5; // edi
@@ -480,15 +479,15 @@ int __cdecl BotUpdateClient(int a1, const void *a2)
 
 // gladiator.dll: 10029920..10029943
 // gladi386.so:   00038080..000380B5
-int __cdecl BotClientSettings(int a1, const void *a2)
+int __cdecl BotAI_ClientSettings(int a1, const void *a2)
 {
   memcpy(&clientsettings[a1], a2, sizeof(bot_clientsettings_t));
-  return 0;
+  return BLERR_NOERROR;
 }
 
 // gladiator.dll: 10029960..100299B0
 // gladi386.so:   000380B8..00038126
-int __cdecl BotConsoleMessage(int a1, int a2, char *Source)
+int __cdecl BotAI_ConsoleMessage(int a1, int a2, char *Source)
 {
   bot_state_t *v3; // eax
 
@@ -504,7 +503,7 @@ int __cdecl BotConsoleMessage(int a1, int a2, char *Source)
 
 // gladiator.dll: 100299D0..10029A1D
 // gladi386.so:   00038128..00038190
-int __cdecl BotSettings(int a1, const void *a2)
+int __cdecl BotAI_Settings(int a1, const void *a2)
 {
   bot_state_t *v2; // eax
 
@@ -574,7 +573,7 @@ int sub_10029C10()
 
   for ( i = 0; i < botlibglobals.num_clients; i++ )
     BotResetState(&botstates[i]);
-  BotInitLevelItems();
+  InitLevelItems();
   if ( entities )
     AAS_FreeBSPEntities(entities);
   entities = AAS_ParseBSPEntities();
@@ -590,19 +589,19 @@ int sub_10029C10()
  * and each use a CRT call -- the three `_errno()` sequences.  glibc's <stdlib.h>
  * defines nothing, and this TU never included <errno.h> (see botlib_port.h), so in
  * the .so it is an ordinary register local.  Not a Jul-to-Aug source drift. */
-int BotSetupLibrary()
+int BotAI_Setup()
 {
   int errno;
 
   srand(time(0));
   errno = BotSetupWeaponAI();
-  if ( errno )
+  if ( errno != BLERR_NOERROR )
     return errno;
   errno = BotSetupGoalAI();
-  if ( errno )
+  if ( errno != BLERR_NOERROR )
     return errno;
   errno = BotSetupChatAI();
-  if ( errno )
+  if ( errno != BLERR_NOERROR )
     return errno;
   botstates = (bot_state_t *)GetClearedMemory(sizeof(bot_state_t) * botlibglobals.num_clients);
 #if BOTLIB_NEED_SIDEBAND
@@ -624,7 +623,7 @@ int BotSetupLibrary()
 
 // gladiator.dll: 10029DA0..10029DED
 // gladi386.so:   00038524..00038589
-void BotShutdownLibrary(void)
+void BotAI_Shutdown(void)
 {
   BotShutdownDeathmatchAI();
   BotShutdownChatAI();

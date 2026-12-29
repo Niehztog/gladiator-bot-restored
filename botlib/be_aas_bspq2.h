@@ -6,12 +6,12 @@
 
 /* Declarations for what this TU defines — last, so the types above are in scope. */
 int __cdecl sub_10006100(vec3_t absmins, vec3_t absmaxs, float *p);  /* BSP-plane twin of AAS_BoxOnPlaneSide2 */
-void __cdecl AnglesToAxis(const vec3_t angles, float axis[3][3]);  // 0x100034D0; was sub_100034D0 (originally also mislabeled sub_100423B0)
+void __cdecl CreateRotationMatrix(const vec3_t angles, float axis[3][3]);  /* 0x100034D0 */
 int  AAS_LoadBSPFile(char *FileName, int Offset, int Length); /* be_aas_bspq2.c 0x10007D30 */
 
 /* bspworld_t — the Q2 BSP/CM (collision-model) file-format data used by this TU's
- * runtime BSP loader/queries (AAS_LoadBSPFile, CM_PointLeafnum, CM_TraceThroughLeaf,
- * AAS_InPVS, …): ONE contiguous 8392-byte (0x20C8) BSS struct at
+ * runtime BSP loader/queries (AAS_LoadBSPFile, AAS_PointInBSPModelLeafNum, AAS_BSPLeafBrushCollision,
+ * AAS_inPVSorPHS, …): ONE contiguous 8392-byte (0x20C8) BSS struct at
  * VA 0x100674C0..0x10069588, confirmed against gladi386.so's exported data symbol
  * (`0005dd8c 8392 OBJECT GLOBAL DEFAULT 18 bspworld`), which also gives the name.
  *
@@ -24,7 +24,7 @@ int  AAS_LoadBSPFile(char *FileName, int Offset, int Length); /* be_aas_bspq2.c 
  * Mr. Elusive's own Q2 BSP loader bspc/l_bsp_q2.c 1:1.  Lumps with a real record type
  * use their typed q2files.h pointer and are indexed as arrays; only the genuinely
  * untyped blobs (dvisdata, dlightdata, dentdata) stay byte pointers.  The one remaining
- * byte-view is the dmodels walk in Q2_SwapBSPFile.  The other 14 fields have no
+ * byte-view is the dmodels walk in AAS_SwapBSPData.  The other 14 fields have no
  * l_bsp_q2.c cognate — Gladiator-specific runtime precompute/cache state — and keep
  * their decompiled dword_/byte_/flt_ names. */
 typedef struct bspworld_s {
@@ -70,7 +70,7 @@ typedef struct bspworld_s {
      * the standard Q2 lumps; no cognate in l_bsp_q2.c, so left unnamed. */
     char *dword_10067558;  /* +0x098 (VA 0x10067558) per-face {short texturemins[2];
                              * short extents[2]} table, 8*numfaces, built by
-                             * CalcSurfaceExtents, read by RecursiveLightPoint.
+                             * CalcSurfaceExtents, read by AAS_BSPTraceLight_r.
                              * NOT a PVS table. */
     char *dword_1006755C; /* +0x09C (VA 0x1006755C) pointer */
     char *dword_10067560; /* +0x0A0 (VA 0x10067560) pointer */
@@ -80,10 +80,10 @@ typedef struct bspworld_s {
     int   dword_10069564;  /* +0x20A4 (VA 0x10069564) last-decompressed cluster
                               * (AAS_DecompressVis early-out cache) */
     int   dword_10069568;  /* +0x20A8 (VA 0x10069568) weak; written only, from
-                              * dleaf_t.area in AAS_InPVS's point-cache path */
-    float flt_1006956C;    /* +0x20AC (VA 0x1006956C) AAS_InPVS point cache x */
-    float flt_10069570;    /* +0x20B0 (VA 0x10069570) AAS_InPVS point cache y */
-    float flt_10069574;    /* +0x20B4 (VA 0x10069574) AAS_InPVS point cache z */
+                              * dleaf_t.area in AAS_inPVSorPHS's point-cache path */
+    float flt_1006956C;    /* +0x20AC (VA 0x1006956C) AAS_inPVSorPHS point cache x */
+    float flt_10069570;    /* +0x20B0 (VA 0x10069570) AAS_inPVSorPHS point cache y */
+    float flt_10069574;    /* +0x20B4 (VA 0x10069574) AAS_inPVSorPHS point cache z */
     bsp_link_t  *dword_10069578; /* +0x20B8 (VA 0x10069578) bsp_linkheap (pool base) */
     int          dword_1006957C; /* +0x20BC (VA 0x1006957C) bsp_linkheapsize (count) */
     bsp_link_t  *dword_10069580; /* +0x20C0 (VA 0x10069580) bsp_freelinks (head of free list) */
@@ -129,11 +129,11 @@ extern bspworld_t bspworld;
 bsp_link_t *__cdecl AAS_BSPLinkEntity(vec3_t absmins, vec3_t absmaxs, int entnum, int modelnum);
 void __cdecl AAS_BSPModelMinsMaxsOrigin(int modelnum, vec3_t angles, vec3_t mins, vec3_t maxs, vec3_t origin);
 int __cdecl sub_10006100(vec3_t absmins, vec3_t absmaxs, float *p);
-void __cdecl AAS_DecompressVis(int a1, int a2);
+void __cdecl AAS_DecompressVis(int cluster, int visType);
 void AAS_DumpBSPData();
 qboolean __cdecl AAS_EntityCollision(int entnum, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, int contentmask, bsp_trace_t *trace);
 void __cdecl AAS_FreeBSPEntities(bsp_entity_t *a1);
-BOOL __cdecl AAS_InPVS(float *p1, float *p2, int type);
+BOOL __cdecl AAS_inPVSorPHS(float *p1, float *p2, int type);
 int __cdecl AAS_IntForBSPEpairKey(bsp_entity_t *ent, const char *key);
 int AAS_LoadBSPFile(char *FileName, int Offset, int Length);
 bsp_entity_t *AAS_ParseBSPEntities(void);
@@ -143,39 +143,39 @@ void __cdecl AAS_UnlinkFromBSPLeaves(bsp_link_t *leaves);
 char *__cdecl AAS_ValueForBSPEpairKey(bsp_entity_t *ent, const char *key);
 int __cdecl AAS_VectorForBSPEpairKey(bsp_entity_t *ent, const char *key, vec3_t v);
 qboolean __cdecl AAS_inPVS(vec3_t p1, vec3_t p2);
-void __cdecl AnglesToAxis(const vec3_t angles, float axis[3][3]);
-int __cdecl CM_PointLeafnum(const vec3_t point, int modelnum);
-int __cdecl CM_TraceThroughBrush(dbrush_t *a1, float *a2, float *a3, float *a4, float *a5, float *a6, float *a7, float *a8, _DWORD *a9, float *a10, float *a11);
-int __cdecl CM_TraceThroughLeaf(int leafnum, vec3_t origin, vec3_t angles, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, int contentmask, bsp_trace_t *trace);
+void __cdecl CreateRotationMatrix(const vec3_t angles, float axis[3][3]);
+int __cdecl AAS_PointInBSPModelLeafNum(const vec3_t point, int modelnum);
+int __cdecl AAS_BSPBrushCollision(dbrush_t *brush, vec3_t origin, vec3_t angles, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, float *fraction, int *sidenum, float *exp_dist, vec3_t endpos);
+int __cdecl AAS_BSPLeafBrushCollision(int leafnum, vec3_t origin, vec3_t angles, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, int contentmask, bsp_trace_t *trace);
 void CalcSurfaceExtents();
 float __cdecl AAS_FloatForBSPEpairKey(bsp_entity_t *ent, const char *key);
-void Q2_SwapBSPFile(void);
-int __cdecl RecursiveLightPoint(int nodenum, float *start, float *end, float *lightspot, int *pointcolor);
+void AAS_SwapBSPData(void);
+int __cdecl AAS_BSPTraceLight_r(int nodenum, float *start, float *end, float *lightspot, int *pointcolor);
 int __cdecl AAS_PointContents(vec3_t point);
-void sub_100030A0();
-void __cdecl sub_100031B0(char *name);
-bsp_link_t *sub_100031F0(void);
-void __cdecl sub_10003240(bsp_link_t *a1);
-void sub_10003280();
+void AAS_InitBSPLinkHeap();
+void __cdecl AAS_PrintFreeBSPLinks(char *name);
+bsp_link_t *AAS_AllocBSPLink(void);
+void __cdecl AAS_FreeBSPLink(bsp_link_t *a1);
+void AAS_InitBSPLinkedEntities();
 void sub_100032D0();
-dleaf_t *__cdecl sub_10003420(const vec3_t point, int modelnum);
+dleaf_t *__cdecl AAS_PointInBSPModelLeaf(const vec3_t point, int modelnum);
 void __cdecl RotatePoint(vec3_t point, float matrix[3][3]);
-int __cdecl sub_10003BF0(int leafnum, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, int passent, int contentmask, bsp_trace_t *trace);
+int __cdecl AAS_BSPLeafEntityCollision(int leafnum, vec3_t start, vec3_t boxmins, vec3_t boxmaxs, vec3_t end, int passent, int contentmask, bsp_trace_t *trace);
 /* NOT static: the real gladi386.so exports it as F680 (0xd0cc, 106 B) and
  * the DLL keeps it at 0x10005640 through its /INCREMENTAL thunk.  It has no
  * caller in either image, so `static` would let both compilers strip it. */
-bsp_trace_t __cdecl sub_10005640(vec3_t start, vec3_t boxmins, vec3_t boxmaxs,
+bsp_trace_t __cdecl AAS_Trace2(vec3_t start, vec3_t boxmins, vec3_t boxmaxs,
                                  vec3_t end, int passent, int contentmask);
-int __cdecl sub_100056D0(dbrush_t *a1, float *a2);
+int __cdecl AAS_InsideBrush(dbrush_t *brush, vec3_t point);
 int __cdecl sub_100057A0(float *a1, int a2, float *a3, float *a4);
-int __cdecl sub_10005A10(float *origin);
-BOOL __cdecl sub_10005C90(float *a1, float *a2);
-int __cdecl sub_10005CC0(int a, int b);
-void __cdecl sub_10005CF0(int row_index, int value);
-int __cdecl sub_100063D0(vec3_t mins, vec3_t maxs, int *list, int maxcount);
+int __cdecl AAS_PointContents2(float *origin);
+BOOL __cdecl AAS_inPHS(vec3_t p1, vec3_t p2);
+int __cdecl AAS_AreasConnected(int a, int b);
+void __cdecl AAS_SetAreaPortalState(int row_index, int value);
+int __cdecl AAS_BoxEntities(vec3_t absmins, vec3_t absmaxs, int *list, int maxcount);
 void __cdecl sub_10006600(bsp_epair_t **head, char *key, char *value);
-int __cdecl sub_10007150(intptr_t start, intptr_t end, intptr_t endpos, _DWORD *red, _DWORD *green, _DWORD *blue);
-void *__cdecl sub_10007C40(FILE *Stream, int Offset, size_t ElementSize, int a4, char *ArgList);
+int __cdecl AAS_BSPTraceLight(intptr_t start, intptr_t end, intptr_t endpos, _DWORD *red, _DWORD *green, _DWORD *blue);
+void *__cdecl AAS_LoadBSPLump(FILE *Stream, int Offset, size_t ElementSize, int a4, char *ArgList);
 int sub_100085F0();
 
 #endif /* BOTLIB_BE_AAS_BSPQ2_H */

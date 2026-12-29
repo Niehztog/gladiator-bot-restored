@@ -26,6 +26,6 @@ aas_trace_t __cdecl AAS_TraceClientBBox(vec3_t start, vec3_t end, int presencety
 void __cdecl AAS_UnlinkFromAreas(aas_link_t *areas);
 float __cdecl AAS_BoxOriginDistanceFromPlane(vec3_t normal, vec3_t mins, vec3_t maxs, int side);
 aas_face_t *__cdecl AAS_TraceEndFace(aas_trace_t *trace);
-int __cdecl AAS_BoxOnPlaneSide2(float *a1, float *a2, float *a3);
+int __cdecl AAS_BoxOnPlaneSide2(vec3_t absmins, vec3_t absmaxs, aas_plane_t *p);
 
 #endif /* BOTLIB_BE_AAS_SAMPLE_H */
