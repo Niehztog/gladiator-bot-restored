@@ -443,6 +443,9 @@ jobs:
           - In CTF and in team games, a long team message could run over the end of its
             buffer and crash the server. It is now cut to what fits, and a `%` at the end of
             a message is no longer lost. <!-- fix: ctf-say-team-overrun -->
+          - Loading a saved game also threw away the data of the bots and of the bot menu, so
+            the game crashed as soon as either was used. Bots and menu now work after
+            loading. <!-- fix: readgame-bot-data -->
 
           Where Quake III later fixed the same code, the fix is its own correction —
           Mr. Elusive wrote both bot libraries — and where it has no counterpart, the

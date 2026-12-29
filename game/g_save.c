@@ -600,7 +600,13 @@ void ReadGame (char *filename)
 	int		i;
 	char	str[16];
 
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(readgame-bot-data) */
+	// only these are allocated again, and the bots still need what InitGame set up for them
+	gi.TagFree (g_edicts);
+	gi.TagFree (game.clients);
+#else
 	gi.FreeTags (TAG_GAME);
+#endif
 
 	f = fopen (filename, "rb");
 	if (!f)
