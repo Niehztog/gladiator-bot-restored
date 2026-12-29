@@ -297,6 +297,12 @@ while ( str2 )
 }
 if ( !str2 )
 {
+#if GLAD_SERVERFIX /* GLAD_SERVERFIX(chat-synonym-overflow) */
+  /* Every buffer that gets here holds MAX_MESSAGE_SIZE + 2 bytes.  A replacement that does not
+   * fit is skipped, and so are later uses of the same word, which need as much room. */
+  if ( strlen(string) - strlen(synonym) + strlen(replacement) >= MAX_MESSAGE_SIZE )
+    return;
+#endif /* GLAD_SERVERFIX */
 #if GLAD_SERVERFIX /* GLAD_SERVERFIX(chat-synonym-terminator) */
   /* Q3's length: the terminator moves along with the rest of the text.  Left where it was,
    * it keeps the old ending after a shorter replacement, and a longer one overwrites it. */

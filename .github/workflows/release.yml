@@ -427,6 +427,10 @@ jobs:
             end of the text. So bots did not understand `get the enemy flag`, could say
             `kill meu`, and ended some replies in garbage characters. The end of the text now
             moves along, as in Quake III. <!-- fix: chat-synonym-terminator -->
+          - The same swap never checked that a longer word still fits the memory set aside
+            for the chat line. The text could run over the links of the bot's message list,
+            so one long chat line from any player could crash a server with bots. A word
+            whose replacement does not fit is now left as it is. <!-- fix: chat-synonym-overflow -->
 
           Where Quake III later fixed the same code, the fix is its own correction —
           Mr. Elusive wrote both bot libraries — and where it has no counterpart, the
